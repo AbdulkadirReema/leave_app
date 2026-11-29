@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leave requests · UserFirst prototype</title>
+<style>
+  :root{
+    --brand:#2B3A8C; --brand-dark:#1F2B6B; --brand-soft:#E8EBF8;
+    --text:#1A1F2B; --muted:#4A5263; --line:#D5DAE5; --card:#F6F7FB;
+    --pending-bg:#FFF3D6; --pending:#7A4B00;
+    --ok-bg:#E3F4E8; --ok:#17663A;
+    --err-bg:#FDECEA; --err:#8C1D18; --err-line:#B3261E;
+    --focus:#F2A900;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#E9ECF3;font-family:"Segoe UI",Tahoma,Arial,sans-serif;color:var(--text);
+       display:flex;justify-content:center;padding:24px 12px;min-height:100vh}
+  .skip{position:absolute;left:-999px;top:8px;background:var(--brand);color:#fff;padding:8px 12px;border-radius:8px;z-index:9}
+  .skip:focus{left:8px}
+  .phone{width:390px;max-width:100%;min-height:780px;background:#fff;border-radius:34px;box-shadow:0 10px 40px rgba(20,30,70,.18);
+         display:flex;flex-direction:column;overflow:hidden;border:1px solid #C9CFDC}
+  .topbar{background:var(--brand);color:#fff;padding:14px 18px 12px;font-size:13px;display:flex;justify-content:space-between;align-items:center}
+  .topbar b{font-size:14px;letter-spacing:.2px}
+  header.screen-head{display:flex;align-items:center;gap:10px;padding:16px 18px 12px;border-bottom:1px solid var(--line)}
+  header.screen-head h1{font-size:20px;margin:0;flex:1}
+  .icon-btn{background:none;border:2px solid transparent;border-radius:10px;font-size:22px;width:40px;height:40px;cursor:pointer;color:var(--brand)}
+  .lang-btn{border:2px solid var(--brand);background:#fff;color:var(--brand);border-radius:20px;padding:4px 12px;font-weight:600;cursor:pointer;font-size:14px}
+  main{flex:1;padding:16px 18px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+  .actions{padding:12px 18px 20px;display:flex;flex-direction:column;gap:10px}
+  .row{display:flex;gap:10px}
+  .row>*{flex:1}
+  button.btn{font:inherit;font-size:16px;font-weight:600;border-radius:12px;padding:13px 14px;cursor:pointer;border:2px solid var(--brand)}
+  .btn.primary{background:var(--brand);color:#fff}
+  .btn.primary:hover{background:var(--brand-dark)}
+  .btn.secondary{background:#fff;color:var(--brand)}
+  .btn.danger{background:#fff;color:var(--err);border-color:var(--err-line)}
+  .btn.small{font-size:14px;padding:8px 10px;border-radius:10px}
+  button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.card-btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+  .card h2{font-size:16px;margin:0 0 4px}
+  .card p{margin:2px 0;color:var(--muted);font-size:14px;line-height:1.45}
+  .card-btn{display:block;width:100%;text-align:inherit;font:inherit;color:inherit;cursor:pointer}
+  .card-btn:hover{border-color:var(--brand)}
+  .chip{display:inline-flex;gap:6px;align-items:center;font-weight:700;font-size:14px;padding:3px 10px;border-radius:20px;margin-top:6px}
+  .chip.pending{background:var(--pending-bg);color:var(--pending)}
+  .chip.ok{background:var(--ok-bg);color:var(--ok)}
+  .card.pending{background:var(--pending-bg);border-color:#E9C46A}
+  .card.pending h2,.card.pending p{color:var(--pending)}
+  .card.ok{background:var(--ok-bg);border-color:#9ED3AE}
+  .card.ok h2,.card.ok p{color:var(--ok)}
+  .card.err{background:var(--err-bg);border:2px solid var(--err-line)}
+  .card.err h2,.card.err p{color:var(--err)}
+  .card.info{background:var(--brand-soft);border-color:#B9C1EA}
+  label{font-weight:600;font-size:14px;display:block;margin-bottom:4px}
+  input[type=date]{direction:ltr;text-align:left;unicode-bidi:isolate}
+  select,input[type=date],input[type=text]{width:100%;font:inherit;font-size:16px;padding:10px;border:2px solid #6B7387;border-radius:10px;background:#fff;color:var(--text)}
+  .hint{font-size:13px;color:var(--muted);margin:0}
+  .tracker{list-style:none;padding:0;margin:6px 0 0;font-size:14px}
+  .tracker li{padding:3px 0;color:var(--muted)}
+  .tracker li.now{color:var(--text);font-weight:700}
+  .suggest{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  .suggest button{text-align:left}
+  .ai-tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.4px;background:var(--brand);color:#fff;border-radius:6px;padding:2px 6px;margin-inline-end:6px;vertical-align:middle}
+  .mic{display:flex;align-items:center;gap:10px}
+  .mic .btn{flex:1}
+  .mic.listening .btn{background:#C62828;border-color:#C62828;color:#fff}
+  .proto{border:2px dashed #8A92A6;border-radius:12px;padding:8px 10px;margin:0 18px 16px}
+  .proto p{font-size:12px;color:var(--muted);margin:0 0 6px}
+  .toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--text);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none}
+  .toast.show{opacity:1}
+  .center{text-align:center}
+  .big-ok{font-size:44px;text-align:center;color:var(--ok);margin:8px 0 0}
+  [dir=rtl] .suggest button{text-align:right}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<a class="skip" href="#screen" id="skip">Skip to the screen</a>
+<div class="phone" id="phone">
+  <div class="topbar"><b>Leave · UserFirst</b><span id="clock"></span></div>
+  <div id="app" style="display:flex;flex-direction:column;flex:1"></div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ---------- Data ---------- */
+const DAY = 86400000;
+function d(iso){ const [y,m,dd]=iso.split('-').map(Number); return new Date(y,m-1,dd,12); }
+function iso(dt){ return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0'); }
+function today(){ const n=new Date(); return new Date(n.getFullYear(),n.getMonth(),n.getDate(),12); }
+function addDays(dt,n){ return new Date(dt.getTime()+n*DAY); }
+function isWork(dt){ const w=dt.getDay(); return w!==5 && w!==6; }  // Sun–Thu
+function counts(dt){ return state.weekends || isWork(dt); }  // company rule: count weekends or not
+
+const TEAM = [  // mock team calendar
+  {name:'Sara',   from:'2027-01-04', to:'2027-01-04'},
+  {name:'Khalid', from:'2027-01-20', to:'2027-01-21'}
+];
+const TYPES = {annual:'Annual leave', sick:'Sick leave', emergency:'Emergency leave'};
+const TYPES_AR = {annual:'إجازة سنوية', sick:'إجازة مرضية', emergency:'إجازة طارئة'};
+const BALANCE = {annual:21, sick:30, emergency:5};  // days left before any new request (mock, from HR)
+function left(type, exceptId){
+  return BALANCE[type] - state.requests.filter(r=>r.id!==1 && r.type===type && r.id!==exceptId && !r.hours)
+                                       .reduce((n,r)=>n+workDays(r.from,r.to),0);
+}
+
+let state = {
+  requests:[
+    {id:1,type:'annual',from:'2026-06-14',to:'2026-06-18',status:'approved',by:'manager',
+     submitted:new Date(2026,4,20,9,5).getTime(),approved:new Date(2026,4,20,13,40).getTime()}
+  ],
+  nextId:2,
+  draft:null, editingId:null, currentId:null,
+  stack:[], lang:'en', voiceLang:'ar-SA',
+  undo:null, cancelAsk:false, heard:null, weekends:false
+};
+
+/* ---------- Formatting ---------- */
+const fmtD = dt => dt.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}).replace(',','');
+const fmtShort = dt => dt.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}).replace(',','');
+const fmtT = ms => new Date(ms).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+const fmtDT = ms => fmtShort(new Date(ms))+', '+fmtT(ms);
+const arD = dt => dt.toLocaleDateString('ar-SA-u-ca-gregory-nu-arab',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const arDshort = dt => dt.toLocaleDateString('ar-SA-u-ca-gregory-nu-arab',{weekday:'long',day:'numeric',month:'long'});
+const arHijri = dt => dt.toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-arab',{day:'numeric',month:'long',year:'numeric'});
+const arT = ms => new Date(ms).toLocaleTimeString('ar-SA-u-nu-arab',{hour:'numeric',minute:'2-digit'});
+const arN = n => n.toLocaleString('ar-SA-u-nu-arab');
+
+function workDays(from,to){ let n=0; for(let x=d(from); x<=d(to); x=addDays(x,1)) if(counts(x)) n++; return n; }
+const dayWord = n => state.weekends ? `${n} ${n===1?'day':'days'}` : `${n} working ${n===1?'day':'days'}`;
+const ruleText = () => state.weekends ? '(weekends count)' : '(Sun–Thu)';
+function rangeText(r){ return fmtD(d(r.from))+(r.from===r.to?'':' – '+fmtD(d(r.to))); }
+function rangeShort(from,to){ return from===to? fmtD(d(from)) : fmtShort(d(from))+' – '+fmtD(d(to)); }
+
+function clashes(from,to){
+  const out=[];
+  for(const t of TEAM){
+    for(let x=d(t.from); x<=d(t.to); x=addDays(x,1)){
+      if(x>=d(from) && x<=d(to) && isWork(x)) out.push({name:t.name,day:x});
+    }
+  }
+  return out;
+}
+
+/* ---------- AI layer 1 · Adaptive: clash-free suggestions ---------- */
+function endAfter(start,n){ let x=start, c=counts(x)?1:0; while(c<n){ x=addDays(x,1); if(counts(x)) c++; } return x; }
+function suggestDates(from,to){
+  const n=workDays(from,to); if(n<1) return [];
+  const start=d(from), min=addDays(today(),1), found=[];
+  for(const dir of [1,-1]){
+    for(let k=1;k<=30;k++){
+      const s=addDays(start,dir*k);
+      if(!counts(s) || s<min) continue;
+      const e=endAfter(s,n);
+      if(clashes(iso(s),iso(e)).length===0){ found.push({from:iso(s),to:iso(e),dist:k}); break; }
+    }
+  }
+  return found.sort((a,b)=>a.dist-b.dist).slice(0,2);
+}
+
+/* ---------- AI layer 2 · Conversational: voice parser ---------- */
+const AR_DIG={'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'};
+const AR_WORDNUM={'واحد':1,'يوم واحد':1,'اثنين':2,'ثلاثة':3,'ثلاث':3,'اربعة':4,'أربعة':4,'اربع':4,'أربع':4,'خمسة':5,'خمس':5,'ستة':6,'ست':6,'سبعة':7,'سبع':7,'ثمانية':8,'تسعة':9,'عشرة':10,'عشر':10,
+  'one':1,'two':2,'three':3,'four':4,'five':5,'six':6,'seven':7,'eight':8,'nine':9,'ten':10};
+const WEEKDAYS=[['sunday','الأحد','الاحد','احد'],['monday','الاثنين','الإثنين','اثنين'],['tuesday','الثلاثاء','الثلاثا'],
+  ['wednesday','الأربعاء','الاربعاء','اربعاء'],['thursday','الخميس','خميس']];
+const MONTHS=[
+  ['january','jan','يناير','جانفي'],['february','feb','فبراير'],['march','mar','مارس'],['april','apr','أبريل','ابريل'],
+  ['may','مايو'],['june','jun','يونيو'],['july','jul','يوليو'],['august','aug','أغسطس','اغسطس'],
+  ['september','sep','sept','سبتمبر'],['october','oct','أكتوبر','اكتوبر'],['november','nov','نوفمبر'],['december','dec','ديسمبر']
+];
+function parseSpeech(raw){
+  let t=' '+raw.toLowerCase().replace(/[٠-٩]/g,c=>AR_DIG[c]).replace(/[،,.!?؟]/g,' ')+' ';
+  const res={type:null,from:null,to:null};
+  if(/annual|vacation|holiday|سنوي|سنويه|سنوية|اعتيادي/.test(t)) res.type='annual';
+  if(/sick|مرض/.test(t)) res.type='sick';
+  if(/emergency|urgent|طارئ|طارئة|طارئه|عاجل/.test(t)) res.type='emergency';
+  const td=today();
+  // 1) how long: "لمدة 5 أيام", "for 5 days", "يومين", "أسبوع"
+  let dur=null;
+  const durRe=/(\d{1,2}|واحد|اثنين|ثلاثة|ثلاث|اربعة|أربعة|اربع|أربع|خمسة|خمس|ستة|ست|سبعة|سبع|ثمانية|تسعة|عشرة|عشر|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:working\s*)?(?:days?|أيام|ايام|يوم)(?=\s)/;
+  let m=t.match(durRe);
+  if(m){ dur=/^\d+$/.test(m[1])?+m[1]:AR_WORDNUM[m[1]]; t=t.replace(m[0],' '); }
+  else if(/يومين|two days/.test(t)){ dur=2; t=t.replace(/يومين|two days/,' '); }
+  else if(/أسبوعين|اسبوعين|two weeks/.test(t)){ dur=10; t=t.replace(/أسبوعين|اسبوعين|two weeks/,' '); }
+  else if(/(لمدة|for)\s*(a\s*)?(أسبوع|اسبوع|week)/.test(t)){ dur=5; t=t.replace(/(لمدة|for)\s*(a\s*)?(أسبوع|اسبوع|week)/,' '); }
+  for(const [w,n] of Object.entries(AR_WORDNUM)) t=t.replace(new RegExp('(\\s)'+w+'(?=\\s)','g'),'$1'+n);
+  const finish=(start,end)=>{
+    if(dur && (!end || end===start)) end=endAfter(start,dur);
+    res.from=iso(start); res.to=iso(end||start); return res;
+  };
+  // 2) relative starts
+  if(/بعد بكر|day after tomorrow/.test(t)) return finish(addDays(td,2));
+  if(/بكرة|بكره|غدا|غداً|tomorrow/.test(t)) return finish(addDays(td,1));
+  if(/(^|\s)(today|اليوم)(?=\s)/.test(t)) return finish(td);
+  if(/(الأسبوع|الاسبوع)\s*(الجاي|القادم|الياي)|next week/.test(t)){
+    let s=addDays(td,1); while(s.getDay()!==0) s=addDays(s,1);
+    return finish(s, dur?null:addDays(s,4));
+  }
+  for(let w=0; w<WEEKDAYS.length; w++){
+    if(WEEKDAYS[w].some(n=>new RegExp('(^|\\s|يوم\\s*)'+n+'(?=\\s)').test(t))){
+      let s=addDays(td,1); while(s.getDay()!==w) s=addDays(s,1);
+      return finish(s);
+    }
+  }
+  // 3) explicit dates: day numbers + month names
+  const found=[];
+  MONTHS.forEach((names,mi)=>names.forEach(nm=>{
+    const re=new RegExp('(^|[^a-z؀-ۿ])'+nm+'(?=$|[^a-z؀-ۿ])','g'); let mm;
+    while((mm=re.exec(t))) found.push({mi,pos:mm.index});
+  }));
+  found.sort((a,b)=>a.pos-b.pos);
+  const nums=[...t.matchAll(/\b(\d{1,2})(?:st|nd|rd|th)?\b/g)].map(x=>({n:+x[1],pos:x.index})).filter(x=>x.n>=1&&x.n<=31);
+  if(!found.length || !nums.length) return res;
+  const monthFor = pos => { let best=found[found.length-1]; for(const f of found){ if(f.pos>=pos){best=f;break;} } return best.mi; };
+  const mk=(day,mi,after)=>{ let y=td.getFullYear(); let dt=new Date(y,mi,day,12); if(dt<(after||td)) dt=new Date(y+1,mi,day,12); return dt.getMonth()===mi?dt:null; };
+  const a=nums[0], b=nums[1];
+  const fromDt=mk(a.n,monthFor(a.pos));
+  if(!fromDt) return res;
+  let toDt=null;
+  if(b){ toDt=mk(b.n,monthFor(b.pos),fromDt); if(!toDt) return res; }
+  return finish(fromDt,toDt);
+}
+
+/* ---------- Navigation ---------- */
+function go(screen,push=true){ if(push && state.screen) state.stack.push(state.screen); state.screen=screen; state.cancelAsk=false; render(); }
+function back(){ const s=state.stack.pop()||'S1'; state.screen=s; state.cancelAsk=false; render(); }
+function home(){ state.stack=[]; state.screen='S1'; render(); }
+function toast(msg){ const el=document.getElementById('toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('show'),2600); }
+const cur = () => state.requests.find(r=>r.id===state.currentId);
+
+/* ---------- Screens ---------- */
+function head(title,{backBtn=true,extra='',rtl=false}={}){
+  const arrow = rtl ? '→' : '←';
+  const lbl = rtl ? 'رجوع' : 'Back';
+  return `<header class="screen-head">${backBtn?`<button class="icon-btn" data-act="back" aria-label="${lbl}">${arrow}</button>`:''}
+  <h1 tabindex="-1" id="screen">${title}</h1>${extra}</header>`;
+}
+
+function S1(){
+  const list = state.requests.slice().sort((a,b)=>b.submitted-a.submitted).map(r=>{
+    const st = r.status==='pending'
+      ? `<span class="chip pending">⏱ Pending</span> <span class="hint" style="display:inline">· with your manager</span>`
+      : r.status==='recorded'
+      ? `<span class="chip ok">✓ Recorded</span> <span class="hint" style="display:inline">· your manager was told</span>`
+      : `<span class="chip ok">✓ Approved</span>`;
+    const stw = {pending:'Pending',recorded:'Recorded, your manager was told',approved:'Approved'}[r.status];
+    return `<button class="card card-btn" data-act="open" data-id="${r.id}" aria-label="${TYPES[r.type]}, ${rangeText(r)}, ${stw}. Open">
+      <h2>${TYPES[r.type]}</h2><p>${rangeText(r)} · ${durText(r)}</p>${st}</button>`;
+  }).join('');
+  return head('Your leave requests',{backBtn:false}) +
+  `<main><p style="margin:0;font-size:18px;font-weight:600">Hi, Taim 👋</p>
+   <div class="card info"><h2>Your leave balance</h2>
+     ${Object.keys(TYPES).map(k=>`<p style="display:flex;justify-content:space-between"><span>${TYPES[k]}</span><b style="color:var(--text)">${left(k)} ${left(k)===1?'day':'days'} left</b></p>`).join('')}
+   </div>
+   ${list || '<p class="hint">You have no leave requests yet.</p>'}</main>
+   <div class="actions">
+     <button class="btn primary" data-act="new">+ New leave request</button>
+     <button class="btn danger" data-act="emergency">Emergency · I need to leave now</button>
+   </div>
+   <div class="proto"><p>Company rule (set once by HR, not by the employee):</p>
+     <div class="row" role="group" aria-label="How leave days are counted">
+       <button class="btn small ${state.weekends?'secondary':'primary'}" data-act="rule" data-v="0" aria-pressed="${!state.weekends}">Working days only</button>
+       <button class="btn small ${state.weekends?'primary':'secondary'}" data-act="rule" data-v="1" aria-pressed="${state.weekends}">Weekends count too</button>
+     </div></div>`;
+}
+
+function S2(){
+  const dr=state.draft;
+  const valid = dr.from && dr.to && dr.to>=dr.from;
+  const cl = valid ? clashes(dr.from,dr.to) : [];
+  const n = valid ? workDays(dr.from,dr.to) : 0;
+  let team='';
+  if(valid){
+    team = cl.length
+      ? `<div class="card err" aria-live="polite"><h2>Who in your team is off on these days</h2>
+          ${cl.map(c=>`<p><b>! ${c.name} is off</b> · ${fmtShort(c.day)}</p>`).join('')}</div>`
+      : `<div class="card ok" aria-live="polite"><h2>Who in your team is off on these days</h2><p>✓ No one in your team</p></div>`;
+  }
+  let sug='';
+  if(valid && cl.length){
+    const s=suggestDates(dr.from,dr.to);
+    sug = `<div class="card info"><h2><span class="ai-tag">SMART</span>Dates with no clash</h2>
+      ${s.length? `<p>Same length (${dayWord(n)}), nearest to your dates. Tap one to use it, or keep yours.</p>
+        <div class="suggest">${s.map(x=>`<button class="btn secondary small" data-act="usesug" data-from="${x.from}" data-to="${x.to}">${rangeShort(x.from,x.to)}</button>`).join('')}</div>`
+      : `<p>No free dates nearby. Pick other dates, or send anyway and let your manager decide.</p>`}</div>`;
+  }
+  const undo = state.undo ? `<div class="card info" role="status"><p>We changed your dates to ${rangeShort(dr.from,dr.to)}.</p>
+     <button class="btn secondary small" data-act="undo">Undo · go back to ${rangeShort(state.undo.from,state.undo.to)}</button></div>` : '';
+  const urgent = dr.type==='emergency' ? `<div class="card pending"><p><b>! Marked urgent.</b> Your manager gets a notification as soon as you send it, asking for a reply today.</p></div>`:'';
+  const heard = state.heard ? heardCard() : '';
+  return head(state.editingId?'Edit leave request':'New leave request') +
+  `<main>
+    <div class="card info">
+      <h2><span class="ai-tag">VOICE</span>Say your request</h2>
+      <p>For example: “Annual leave from 10 to 14 January”</p><p dir="rtl" lang="ar" style="text-align:right">مثال: «أبي إجازة سنوية من ١٠ إلى ١٤ يناير»</p>
+      <div class="mic" id="micwrap" style="margin-top:8px">
+        <button class="btn primary" data-act="mic" id="micbtn">🎤 Speak</button>
+        <button class="lang-btn" data-act="vlang" aria-label="Voice language: ${state.voiceLang==='ar-SA'?'Arabic':'English'}. Change">${state.voiceLang==='ar-SA'?'العربية':'English'}</button>
+      </div>
+      <p id="micmsg" class="hint" aria-live="polite" style="margin-top:6px"></p>
+      <details style="margin-top:6px"><summary class="hint" style="cursor:pointer">Or type what you would say</summary>
+        <div class="row" style="margin-top:6px"><input type="text" id="typed" aria-label="Type your request"><button class="btn secondary small" data-act="typed" style="flex:0 0 auto">Use</button></div>
+      </details>
+    </div>
+    ${heard}
+    <div><label for="type">Type of leave</label>
+      <select id="type">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${dr.type===k?'selected':''}>${v}</option>`).join('')}</select></div>
+    ${teamCard()}
+    <div class="row">
+      <div><label for="from">First day</label><input type="date" id="from" dir="ltr" lang="en" value="${dr.from||''}" min="${iso(today())}" max="2099-12-31"></div>
+      <div><label for="to">Last day</label><input type="date" id="to" dir="ltr" lang="en" value="${dr.to||''}" min="${dr.from||iso(today())}" max="2099-12-31"></div>
+    </div>
+    <p class="hint">${valid? `${dayWord(n)} ${ruleText()}` : (dr.from&&dr.to? '<b style="color:var(--err)">! The last day is before the first day.</b>':'Pick your first and last day.')}</p>
+    ${valid? (()=>{ const l=left(dr.type,state.editingId), after=l-n;
+        return after>=0
+          ? `<div class="card"><p>You have <b>${l}</b> ${TYPES[dr.type].toLowerCase()} days left. <b>After this request: ${after} ${after===1?'day':'days'} left.</b></p></div>`
+          : `<div class="card err"><p><b>! Not enough days.</b> You have ${l} ${TYPES[dr.type].toLowerCase()} ${l===1?'day':'days'} left, and these dates need ${n}.</p></div>`; })() : ''}
+    ${undo}${team}${sug}${urgent}
+  </main>
+  <div class="actions"><button class="btn primary" data-act="continue">Continue</button></div>`;
+}
+
+function teamCard(){
+  const now=today(), until=addDays(now,120);
+  const items=TEAM.filter(t=>d(t.to)>=now && d(t.from)<=until)
+    .map(t=>`<li><b>${t.name}</b> · ${t.from===t.to? fmtD(d(t.from)) : fmtShort(d(t.from))+' – '+fmtD(d(t.to))}</li>`).join('');
+  return `<div class="card info"><h2>Your team's days off</h2>
+    <p>Check these before you pick your dates.</p>
+    ${items? `<ul class="tracker" style="color:var(--text)">${items}</ul>` : '<p>No one in your team is off in the next 4 months.</p>'}</div>`;
+}
+function heardCard(){
+  const h=state.heard;
+  if(!h.ok) return `<div class="card err" role="alert"><h2>Sorry, I didn't catch the dates</h2>
+     <p>I heard: “<bdi>${h.text}</bdi>”</p><p>Try again, or pick the dates below.</p>
+     <button class="btn secondary small" data-act="dismissheard" style="margin-top:6px">OK</button></div>`;
+  const p=h.parsed, type=p.type||state.draft.type;
+  return `<div class="card pending" role="alert"><h2>Did you mean:</h2>
+    <p><b>${TYPES[type]} · ${rangeShort(p.from,p.to)}</b></p><p>I heard: “<bdi>${h.text}</bdi>”</p>
+    <div class="row" style="margin-top:8px"><button class="btn primary small" data-act="heardyes">Yes, fill it in</button><button class="btn secondary small" data-act="heardno">No</button></div></div>`;
+}
+
+function E1(){
+  const dr=state.draft, cl=clashes(dr.from,dr.to);
+  const who = [...new Set(cl.map(c=>c.name))];
+  const first = cl[0];
+  return head('These dates clash') +
+  `<main>
+    <div class="card err" role="alert">
+      <h2>! ${who.length===1? `${who[0]} from your team is on leave on ${cl.filter(c=>c.name===who[0]).map(c=>fmtShort(c.day)).join(', ')}.` : `${who.join(' and ')} from your team are on leave on these days.`}</h2>
+      <p>Your dates: ${rangeShort(dr.from,dr.to)} · ${dayWord(workDays(dr.from,dr.to))}</p>
+      <p>Your request is still filled in. Pick other dates, or send it and let your manager decide.</p>
+    </div>
+  </main>
+  <div class="actions">
+    <button class="btn primary" data-act="changedates">Change dates</button>
+    <button class="btn secondary" data-act="sendanyway">Send anyway</button>
+  </div>`;
+}
+
+function S3(){
+  const dr=state.draft, cl=clashes(dr.from,dr.to);
+  return head('Check your request') +
+  `<main>
+    <div class="card"><h2>${TYPES[dr.type]}</h2><p>${rangeShort(dr.from,dr.to)} · ${dayWord(workDays(dr.from,dr.to))}</p></div>
+    <div class="card"><p>Goes to</p><h2>Your manager</h2><p>If your manager doesn't reply within 24 hours, it's approved automatically.</p></div>
+    ${cl.length? `<div class="card err"><p><b>! ${[...new Set(cl.map(c=>c.name))].join(', ')} ${cl.length>1?'are':'is'} off on these days.</b> You chose to send anyway.</p></div>`
+               : `<div class="card ok"><p>✓ No one in your team is off on these days</p></div>`}
+  </main>
+  <div class="actions"><div class="row">
+    <button class="btn secondary" data-act="edit3">Edit request</button>
+    <button class="btn primary" data-act="send">Send request</button>
+  </div></div>`;
+}
+
+function S4(){
+  const r=cur(); if(!r) return S1();
+  const auto=r.submitted+DAY;
+  const hrs=Math.floor((Date.now()-r.submitted)/3600000), mins=Math.floor((Date.now()-r.submitted)/60000)%60;
+  const cl=clashes(r.from,r.to);
+  const ar = state.lang==='ar';
+  const toggle = `<button class="lang-btn" data-act="lang" lang="${ar?'en':'ar'}">${ar?'English':'عربي'}</button>`;
+  const confirm = state.cancelAsk ? (ar
+      ? `<div class="card err" role="alert"><p><b>إلغاء هذا الطلب؟</b> لا يمكن التراجع.</p><div class="row" style="margin-top:6px"><button class="btn danger small" data-act="cancelyes">نعم، ألغِ الطلب</button><button class="btn secondary small" data-act="cancelno">لا، أبقِه</button></div></div>`
+      : `<div class="card err" role="alert"><p><b>Cancel this request?</b> You can't undo this.</p><div class="row" style="margin-top:6px"><button class="btn danger small" data-act="cancelyes">Yes, cancel it</button><button class="btn secondary small" data-act="cancelno">No, keep it</button></div></div>`) : '';
+  if(ar){
+    const waited = hrs>0? `${arN(hrs)} ساعة` : `${arN(mins)} دقيقة`;
+    return `<div dir="rtl" lang="ar" style="display:flex;flex-direction:column;flex:1">` + head('طلب إجازتك',{extra:toggle,rtl:true}) +
+    `<main>
+      <div class="card"><h2>${TYPES_AR[r.type]}</h2>
+        <p>${arD(d(r.from))}${r.from!==r.to?' – '+arD(d(r.to)):''} · ${arN(workDays(r.from,r.to))} ${state.weekends?'أيام':'أيام عمل'}</p>
+        <p>${arHijri(d(r.from))}${r.from!==r.to?' – '+arHijri(d(r.to)):''} هـ</p></div>
+      <div class="card pending"><h2>⏱ قيد الانتظار</h2><p>بانتظار الرد منذ ${arT(r.submitted)} · ${waited}</p></div>
+      <div class="card"><p><b>تُقبل تلقائيًا ${arDshort(new Date(auto))}، ${arT(auto)}</b> إذا لم يرد مديرك قبل ذلك.</p></div>
+      <div class="card"><h2>أين وصل طلبك الآن</h2><ul class="tracker">
+        <li>✓ أُرسل الطلب · ${arDshort(new Date(r.submitted))}، ${arT(r.submitted)}</li>
+        <li class="now">← عند مديرك (الآن)</li>
+        <li>○ الموافقة — لم تتم بعد (في موعد أقصاه ${arDshort(new Date(auto))})</li></ul></div>
+      ${cl.length? `<div class="card err"><p>! ${[...new Set(cl.map(c=>c.name==='Sara'?'سارة':c.name==='Khalid'?'خالد':c.name))].join('، ')} في إجازة في بعض هذه الأيام</p></div>`
+                 : `<div class="card ok"><p>✓ لا يوجد أحد من فريقك في إجازة في هذه الأيام</p></div>`}
+      ${confirm}
+      <div class="row"><button class="btn secondary" data-act="edit4">تعديل الطلب</button><button class="btn danger" data-act="cancel">إلغاء الطلب</button></div>
+      <p class="hint">سيصلك إشعار فور رد مديرك.</p>
+    </main></div>` + protoBox();
+  }
+  const waited = hrs>0? `${hrs} ${hrs===1?'hour':'hours'}` : `${mins} min`;
+  return head('Your leave request',{extra:toggle}) +
+  `<main>
+    <div class="card"><h2>${TYPES[r.type]}</h2><p>${rangeText(r)} · ${dayWord(workDays(r.from,r.to))}</p></div>
+    <div class="card pending"><h2>⏱ Pending</h2><p>Waiting since ${fmtT(r.submitted)} · ${waited}</p></div>
+    <div class="card"><p><b>Approved automatically on ${fmtDT(auto)}</b> if your manager doesn't reply before then.</p></div>
+    <div class="card"><h2>Where your request is now</h2><ul class="tracker">
+      <li>✓ Submitted · ${fmtDT(r.submitted)}</li>
+      <li class="now">→ With your manager (now)</li>
+      <li>○ Approved — not yet (by ${fmtDT(auto)} at the latest)</li></ul></div>
+    ${cl.length? `<div class="card err"><p>! ${[...new Set(cl.map(c=>c.name))].join(', ')} ${cl.length>1?'are':'is'} off on some of these days</p></div>`
+               : `<div class="card ok"><p>✓ No one in your team is off on these days</p></div>`}
+    ${confirm}
+    <div class="row"><button class="btn secondary" data-act="edit4">Edit request</button><button class="btn danger" data-act="cancel">Cancel request</button></div>
+    <p class="hint">You'll get a notification as soon as your manager replies.</p>
+  </main>` + protoBox();
+}
+function protoBox(){
+  return `<div class="proto" dir="ltr" lang="en"><p>Prototype only (for testing, not part of the app):</p>
+    <div class="row"><button class="btn secondary small" data-act="mgr">Manager approves →</button><button class="btn secondary small" data-act="auto">No reply in 24 hours →</button></div></div>`;
+}
+
+function S5(){
+  const r=cur(); if(!r) return S1();
+  const left=Math.round((d(r.from)-today())/DAY);
+  const by = r.by==='manager'
+    ? `Approved by your manager · ${fmtDT(r.approved)}`
+    : `Approved automatically · your manager didn't reply within 24 hours · ${fmtDT(r.approved)}`;
+  return head('Your leave request') +
+  `<main>
+    <div class="card"><h2>${TYPES[r.type]}</h2><p>${rangeText(r)} · ${dayWord(workDays(r.from,r.to))}</p></div>
+    <p class="big-ok" aria-hidden="true">✓</p>
+    <div class="card ok"><h2>✓ Approved</h2><p>${by}</p><p><b>${left>0?`Your leave starts in ${left} ${left===1?'day':'days'}.`:left===0?'Your leave starts today.':'Your leave has started.'}</b></p></div>
+    <div class="card"><h2>Where your request is now</h2><ul class="tracker">
+      <li>✓ Submitted · ${fmtDT(r.submitted)}</li>
+      ${r.by==='manager'?`<li>✓ Seen by your manager</li>`:`<li>✓ 24 hours passed with no reply</li>`}
+      <li class="now">✓ Approved · ${fmtDT(r.approved)}</li></ul></div>
+  </main>
+  <div class="actions"><button class="btn secondary" data-act="home">Back to your requests</button></div>`;
+}
+
+function E2(){
+  const dr=state.draft, n=workDays(dr.from,dr.to), l=left(dr.type,state.editingId);
+  return head('Not enough leave days') +
+  `<main>
+    <div class="card err" role="alert">
+      <h2>! You have ${l} ${TYPES[dr.type].toLowerCase()} ${l===1?'day':'days'} left.</h2>
+      <p>Your dates: ${rangeShort(dr.from,dr.to)} · ${dayWord(n)}</p>
+      <p>That is ${n-l} ${n-l===1?'day':'days'} more than you have. Your request is still filled in. Pick fewer days.</p>
+    </div>
+  </main>
+  <div class="actions"><button class="btn primary" data-act="changedates">Change dates</button></div>`;
+}
+function durText(r){ if(r.hours){ const h=hoursBetween(r.hours.start,r.hours.end); return `${fmtTime(r.hours.start)} – ${fmtTime(r.hours.end)} (${h} ${h===1?'hour':'hours'})`; } return dayWord(workDays(r.from,r.to)); }
+function hoursBetween(a,b){ const [h1,m1]=a.split(':').map(Number),[h2,m2]=b.split(':').map(Number); return Math.round(((h2*60+m2)-(h1*60+m1))/30)/2; }
+function fmtTime(t){ const [h,m]=t.split(':').map(Number); return new Date(2000,0,1,h,m).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); }
+function nowHHMM(){ const n=new Date(); n.setMinutes(Math.ceil(n.getMinutes()/15)*15,0,0); return String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0'); }
+const REASONS=['Death in the family','A family member is in hospital','My own health','Something at home (accident, child, school)','Other'];
+function EM(){
+  const dr=state.draft, n=workDays(dr.from,dr.to), l=left('emergency'), days=dr.hours? -1 : Math.round((d(dr.to)-d(dr.from))/DAY);
+  const hrs = dr.hours ? hoursBetween(dr.hours.start,dr.hours.end) : 0;
+  return head('Emergency leave') +
+  `<main>
+    <div class="card ok"><h2>You can leave right away.</h2>
+      <p>You don't need to wait for approval. Your manager is told the moment you send this, and looks at it later.</p></div>
+    <div><label for="reason">What happened?</label>
+      <select id="reason"><option value="">Choose one</option>${REASONS.map(x=>`<option ${dr.reason===x?'selected':''}>${x}</option>`).join('')}</select></div>
+    <div><p style="font-weight:600;font-size:14px;margin:0 0 6px" id="lenlbl">How long will you be away?</p>
+      <div class="row" role="group" aria-labelledby="lenlbl">
+        <button class="btn small ${dr.hours?'primary':'secondary'}" data-act="emhours" aria-pressed="${!!dr.hours}">A few hours</button>
+        ${[[0,'Today'],[1,'Today and tomorrow'],[2,'3 days']].map(([k,t])=>`<button class="btn small ${days===k?'primary':'secondary'}" data-act="emlen" data-n="${k}" aria-pressed="${days===k}">${t}</button>`).join('')}
+      </div></div>
+    ${dr.hours ? `<div class="row">
+        <div><label for="hstart">Leaving at</label><input type="time" id="hstart" dir="ltr" value="${dr.hours.start}"></div>
+        <div><label for="hend">Back by</label><input type="time" id="hend" dir="ltr" value="${dr.hours.end}"></div></div>
+      <p class="hint">${hrs>0? `Today · ${hrs} ${hrs===1?'hour':'hours'}` : '<b style="color:var(--err)">! "Back by" must be after "Leaving at".</b>'}</p>
+      <div class="card"><p>Hours away are not taken from your emergency days. Your manager sees the time you were out.</p></div>`
+    : `<div><label for="to">Or pick the last day</label><input type="date" id="to" dir="ltr" lang="en" value="${dr.to}" min="${dr.from}" max="2099-12-31"></div>
+    <p class="hint">${rangeShort(dr.from,dr.to)} · ${dayWord(n)}</p>
+    ${n>l ? `<div class="card pending"><p><b>! You have ${l} emergency ${l===1?'day':'days'} left.</b> You can still go. Your manager will decide how the extra ${n-l===1?'day is':'days are'} counted.</p></div>`
+          : `<div class="card"><p>You have ${l} emergency ${l===1?'day':'days'} left. After this: ${l-n}.</p></div>`}`}
+  </main>
+  <div class="actions"><button class="btn danger" data-act="emsend">Leave now and tell my manager</button>
+    <p class="hint center">Not urgent? <button class="btn small secondary" data-act="new" style="border:none;padding:2px 4px;text-decoration:underline">Make a normal request</button></p></div>`;
+}
+function S6(){
+  const r=cur(); if(!r) return S1();
+  return head('Your emergency leave') +
+  `<main>
+    <p class="big-ok" aria-hidden="true">✓</p>
+    <div class="card ok" role="status"><h2>✓ Recorded · you can leave now</h2>
+      <p>Your manager was told at ${fmtT(r.submitted)}.</p><p>Take care. You don't need to do anything else now.</p></div>
+    <div class="card"><h2>${TYPES[r.type]} · ${r.reason}</h2><p>${rangeText(r)} · ${durText(r)}</p></div>
+    <div class="card"><h2>Where your request is now</h2><ul class="tracker">
+      <li>✓ Sent · ${fmtDT(r.submitted)}</li>
+      <li>✓ Your manager was told</li>
+      <li class="now">○ Your manager reviews it later (no need to wait)</li></ul></div>
+  </main>
+  <div class="actions"><button class="btn secondary" data-act="home">Back to your requests</button></div>`;
+}
+const SCREENS={S1,S2,E1,E2,S3,S4,S5,EM,S6};
+function render(){
+  const app=document.getElementById('app');
+  app.innerHTML=SCREENS[state.screen]();
+  const h=document.getElementById('screen'); if(h && render.moved) h.focus();
+  render.moved=true;
+  bindInputs();
+}
+
+/* ---------- Inputs ---------- */
+function bindInputs(){
+  const t=document.getElementById('type'), f=document.getElementById('from'), e=document.getElementById('to');
+  const rs=document.getElementById('reason'); if(rs) rs.onchange=()=>{ state.draft.reason=rs.value; };
+  const hs=document.getElementById('hstart'), he=document.getElementById('hend');
+  if(hs) hs.onchange=()=>{ if(hs.value){ state.draft.hours.start=hs.value; render(); document.getElementById('hstart').focus(); } };
+  if(he) he.onchange=()=>{ if(he.value){ state.draft.hours.end=he.value; render(); document.getElementById('hend').focus(); } };
+  if(t) t.onchange=()=>{ state.draft.type=t.value; render(); };
+  const okYear=v=>!v||/^\d{4}-/.test(v);
+  if(f) f.onchange=()=>{ if(!okYear(f.value)){ toast('Use a 4-digit year, like 2027.'); return; } state.draft.from=f.value; if(!state.draft.to||state.draft.to<f.value) state.draft.to=f.value; state.undo=null; render(); document.getElementById('from').focus(); };
+  if(e) e.onchange=()=>{ if(!okYear(e.value)){ toast('Use a 4-digit year, like 2027.'); return; } state.draft.to=e.value; state.undo=null; render(); document.getElementById('to').focus(); };
+  const ty=document.getElementById('typed'); if(ty) ty.onkeydown=ev=>{ if(ev.key==='Enter') handleSpeech(ty.value); };
+}
+
+function handleSpeech(text){
+  text=(text||'').trim(); if(!text) return;
+  const p=parseSpeech(text);
+  state.heard = (p.from&&p.to) ? {ok:true,text,parsed:p} : {ok:false,text};
+  if(!(p.from&&p.to) && p.type){ state.heard.text=text; }
+  render();
+  const c=document.querySelector('[data-act=heardyes],[data-act=dismissheard]'); if(c) c.focus();
+}
+
+let rec=null;
+function startMic(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const msg=document.getElementById('micmsg');
+  if(!SR){ msg.textContent='Voice works in Google Chrome. You can also type what you would say below.'; return; }
+  if(rec){ rec.stop(); return; }
+  rec=new SR(); rec.lang=state.voiceLang; rec.interimResults=false; rec.maxAlternatives=1;
+  document.getElementById('micwrap').classList.add('listening');
+  document.getElementById('micbtn').textContent='● Listening… tap to stop';
+  msg.textContent = state.voiceLang==='ar-SA' ? 'تكلّم الآن…' : 'Speak now…';
+  let got=false;
+  rec.onresult=e=>{ got=true; const tx=e.results[0][0].transcript; rec=null; handleSpeech(tx); };
+  rec.onerror=e=>{
+    rec=null;
+    const m={'not-allowed':'The microphone is blocked. Allow it from the lock icon in the address bar, or type below.',
+             'no-speech':"I didn't hear anything. Tap Speak and try again, or type below.",
+             'network':'Voice needs an internet connection. Try again, or type below.'}[e.error]||'Voice did not work. Try again, or type below.';
+    render(); document.getElementById('micmsg').textContent=m;
+  };
+  rec.onend=()=>{ if(!got && rec){ rec=null; render(); document.getElementById('micmsg').textContent="I didn't hear anything. Tap Speak and try again, or type below."; } };
+  rec.start();
+}
+
+/* ---------- Actions ---------- */
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-act]'); if(!b) return;
+  const a=b.dataset.act, dr=state.draft;
+  switch(a){
+    case 'back': back(); break;
+    case 'home': home(); break;
+    case 'rule': state.weekends = b.dataset.v==='1'; render(); document.querySelector(`[data-act=rule][data-v="${b.dataset.v}"]`).focus(); toast(state.weekends?'Leave now counts every day, weekends included.':'Leave now counts working days only (Sun–Thu).'); break;
+    case 'new': state.draft={type:'annual',from:'',to:''}; state.editingId=null; state.undo=null; state.heard=null; go('S2'); break;
+    case 'emergency': { const t=iso(today()); state.draft={type:'emergency',from:t,to:t,reason:''}; state.editingId=null; go('EM'); break; }
+    case 'emhours': { const st=nowHHMM(); const [h,m]=st.split(':').map(Number); dr.to=dr.from; dr.hours={start:st,end:String(Math.min(h+3,23)).padStart(2,'0')+':'+String(m).padStart(2,'0')}; render(); document.querySelector('[data-act=emhours]').focus(); break; }
+    case 'emlen': { const t=today(); dr.hours=null; dr.to=iso(addDays(t,+b.dataset.n)); render(); document.querySelector(`[data-act=emlen][data-n="${b.dataset.n}"]`).focus(); break; }
+    case 'emsend': {
+      if(!dr.reason){ toast('Choose what happened.'); document.getElementById('reason').focus(); return; }
+      if(dr.hours && hoursBetween(dr.hours.start,dr.hours.end)<=0){ toast('"Back by" must be after "Leaving at".'); document.getElementById('hend').focus(); return; }
+      const now=Date.now(), r={id:state.nextId++,type:'emergency',from:dr.from,to:dr.to,status:'recorded',reason:dr.reason,hours:dr.hours||null,submitted:now};
+      state.requests.push(r); state.currentId=r.id; state.stack=['S1']; state.screen='S6'; render(); break;
+    }
+    case 'open': state.currentId=+b.dataset.id; go({pending:'S4',recorded:'S6',approved:'S5'}[cur().status]); break;
+    case 'mic': startMic(); break;
+    case 'vlang': state.voiceLang = state.voiceLang==='ar-SA'?'en-US':'ar-SA'; render(); document.querySelector('[data-act=vlang]').focus(); break;
+    case 'typed': handleSpeech(document.getElementById('typed').value); break;
+    case 'heardyes': { const p=state.heard.parsed; if(p.type) dr.type=p.type; dr.from=p.from; dr.to=p.to; state.heard=null; state.undo=null; render(); toast('Filled in from what you said. You can still change it.'); break; }
+    case 'heardno': state.heard=null; render(); document.getElementById('micmsg').textContent='OK, nothing changed. Try again, or pick the dates below.'; break;
+    case 'dismissheard': state.heard=null; render(); break;
+    case 'usesug': state.undo={from:dr.from,to:dr.to}; dr.from=b.dataset.from; dr.to=b.dataset.to; render(); document.querySelector('[data-act=undo]').focus(); break;
+    case 'undo': dr.from=state.undo.from; dr.to=state.undo.to; state.undo=null; render(); toast('Your dates are back.'); break;
+    case 'continue':
+      if(!(dr.from&&dr.to)){ toast('Pick your first and last day.'); document.getElementById(dr.from?'to':'from').focus(); return; }
+      if(dr.to<dr.from){ toast('The last day is before the first day.'); document.getElementById('to').focus(); return; }
+      state.heard=null;
+      if(workDays(dr.from,dr.to) > left(dr.type,state.editingId)){ go('E2'); break; }
+      go(clashes(dr.from,dr.to).length?'E1':'S3'); break;
+    case 'changedates': back(); break;
+    case 'sendanyway': go('S3'); break;
+    case 'edit3': state.stack=state.stack.filter(s=>s!=='E1'); back(); break;
+    case 'send': {
+      const now=Date.now();
+      if(state.editingId){ const r=state.requests.find(x=>x.id===state.editingId); Object.assign(r,{type:dr.type,from:dr.from,to:dr.to,status:'pending',submitted:now}); state.currentId=r.id; }
+      else { const r={id:state.nextId++,type:dr.type,from:dr.from,to:dr.to,status:'pending',submitted:now}; state.requests.push(r); state.currentId=r.id; }
+      state.editingId=null; state.stack=['S1']; state.screen='S4'; state.lang='en'; render(); toast('Request sent to your manager.'); break;
+    }
+    case 'lang': state.lang = state.lang==='en'?'ar':'en'; render(); document.querySelector('[data-act=lang]').focus(); break;
+    case 'edit4': { const r=cur(); state.draft={type:r.type,from:r.from,to:r.to}; state.editingId=r.id; state.undo=null; state.heard=null; go('S2'); break; }
+    case 'cancel': state.cancelAsk=true; render(); document.querySelector('[data-act=cancelno]').focus(); break;
+    case 'cancelno': state.cancelAsk=false; render(); break;
+    case 'cancelyes': state.requests=state.requests.filter(r=>r.id!==state.currentId); home(); toast(state.lang==='ar'?'تم إلغاء الطلب.':'Request cancelled.'); break;
+    case 'mgr': { const r=cur(); r.status='approved'; r.by='manager'; r.approved=Date.now(); state.stack=['S1']; state.screen='S5'; render(); break; }
+    case 'auto': { const r=cur(); r.status='approved'; r.by='auto'; r.approved=r.submitted+DAY; state.stack=['S1']; state.screen='S5'; render(); break; }
+  }
+});
+document.getElementById('skip').addEventListener('click',e=>{ e.preventDefault(); const h=document.getElementById('screen'); if(h) h.focus(); });
+function tick(){ document.getElementById('clock').textContent=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); }
+tick(); setInterval(tick,30000);
+state.screen='S1'; render.moved=false; render();
+</script>
+</body>
+</html>
