@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leave requests · UserFirst prototype</title>
+<style>
+  :root{
+    --brand:#2B3A8C; --brand-dark:#1F2B6B; --brand-soft:#E8EBF8;
+    --text:#1A1F2B; --muted:#4A5263; --line:#D5DAE5; --card:#F6F7FB;
+    --pending-bg:#FFF3D6; --pending:#7A4B00;
+    --ok-bg:#E3F4E8; --ok:#17663A;
+    --err-bg:#FDECEA; --err:#8C1D18; --err-line:#B3261E;
+    --focus:#F2A900;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#E9ECF3;font-family:"Segoe UI",Tahoma,Arial,sans-serif;color:var(--text);
+       display:flex;justify-content:center;padding:24px 12px;min-height:100vh}
+  .skip{position:absolute;left:-999px;top:8px;background:var(--brand);color:#fff;padding:8px 12px;border-radius:8px;z-index:9}
+  .skip:focus{left:8px}
+  .phone{width:390px;max-width:100%;min-height:780px;background:#fff;border-radius:34px;box-shadow:0 10px 40px rgba(20,30,70,.18);
+         display:flex;flex-direction:column;overflow:hidden;border:1px solid #C9CFDC}
+  .topbar{background:var(--brand);color:#fff;padding:14px 18px 12px;font-size:13px;display:flex;justify-content:space-between;align-items:center}
+  .topbar b{font-size:14px;letter-spacing:.2px}
+  header.screen-head{display:flex;align-items:center;gap:10px;padding:16px 18px 12px;border-bottom:1px solid var(--line)}
+  header.screen-head h1{font-size:20px;margin:0;flex:1}
+  .icon-btn{background:none;border:2px solid transparent;border-radius:10px;font-size:22px;width:40px;height:40px;cursor:pointer;color:var(--brand)}
+  .lang-btn{border:2px solid var(--brand);background:#fff;color:var(--brand);border-radius:20px;padding:4px 12px;font-weight:600;cursor:pointer;font-size:14px}
+  main{flex:1;padding:16px 18px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+  .actions{padding:12px 18px 20px;display:flex;flex-direction:column;gap:10px}
+  .row{display:flex;gap:10px}
+  .row>*{flex:1}
+  button.btn{font:inherit;font-size:16px;font-weight:600;border-radius:12px;padding:13px 14px;cursor:pointer;border:2px solid var(--brand)}
+  .btn.primary{background:var(--brand);color:#fff}
+  .btn.primary:hover{background:var(--brand-dark)}
+  .btn.secondary{background:#fff;color:var(--brand)}
+  .btn.danger{background:#fff;color:var(--err);border-color:var(--err-line)}
+  .btn.small{font-size:14px;padding:8px 10px;border-radius:10px}
+  button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.card-btn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+  .card h2{font-size:16px;margin:0 0 4px}
+  .card p{margin:2px 0;color:var(--muted);font-size:14px;line-height:1.45}
+  .card-btn{display:block;width:100%;text-align:inherit;font:inherit;color:inherit;cursor:pointer}
+  .card-btn:hover{border-color:var(--brand)}
+  .chip{display:inline-flex;gap:6px;align-items:center;font-weight:700;font-size:14px;padding:3px 10px;border-radius:20px;margin-top:6px}
+  .chip.pending{background:var(--pending-bg);color:var(--pending)}
+  .chip.ok{background:var(--ok-bg);color:var(--ok)}
+  .card.pending{background:var(--pending-bg);border-color:#E9C46A}
+  .card.pending h2,.card.pending p{color:var(--pending)}
+  .card.ok{background:var(--ok-bg);border-color:#9ED3AE}
+  .card.ok h2,.card.ok p{color:var(--ok)}
+  .card.err{background:var(--err-bg);border:2px solid var(--err-line)}
+  .card.err h2,.card.err p{color:var(--err)}
+  .card.info{background:var(--brand-soft);border-color:#B9C1EA}
+  label{font-weight:600;font-size:14px;display:block;margin-bottom:4px}
+  input[type=date]{direction:ltr;text-align:left;unicode-bidi:isolate}
+  select,input[type=date],input[type=time],input[type=text]{width:100%;font:inherit;font-size:16px;padding:10px;border:2px solid #6B7387;border-radius:10px;background:#fff;color:var(--text)}
+  .hint{font-size:13px;color:var(--muted);margin:0}
+  .tracker{list-style:none;padding:0;margin:6px 0 0;font-size:14px}
+  .tracker li{padding:3px 0;color:var(--muted)}
+  .tracker li.now{color:var(--text);font-weight:700}
+  .suggest{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  .suggest button{text-align:left}
+  .ai-tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.4px;background:var(--brand);color:#fff;border-radius:6px;padding:2px 6px;margin-inline-end:6px;vertical-align:middle}
+  .mic{display:flex;align-items:center;gap:10px}
+  .mic .btn{flex:1}
+  .mic.listening .btn{background:#C62828;border-color:#C62828;color:#fff}
+  .proto{border:2px dashed #8A92A6;border-radius:12px;padding:8px 10px;margin:0 18px 16px}
+  .proto p{font-size:12px;color:var(--muted);margin:0 0 6px}
+  .toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--text);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none}
+  .toast.show{opacity:1}
+  .center{text-align:center}
+  .big-ok{font-size:44px;text-align:center;color:var(--ok);margin:8px 0 0}
+  [dir=rtl] .suggest button{text-align:right}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<a class="skip" href="#screen" id="skip">Skip to the screen</a>
+<div class="phone" id="phone">
+  <div class="topbar"><b>Leave · UserFirst</b><span id="clock"></span></div>
+  <div id="app" style="display:flex;flex-direction:column;flex:1"></div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ---------- Data ---------- */
+const DAY = 86400000;
+function d(iso){ const [y,m,dd]=iso.split('-').map(Number); return new Date(y,m-1,dd,12); }
+function iso(dt){ return dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0'); }
+function today(){ const n=new Date(); return new Date(n.getFullYear(),n.getMonth(),n.getDate(),12); }
+function addDays(dt,n){ return new Date(dt.getTime()+n*DAY); }
+function isWork(dt){ const w=dt.getDay(); return w!==5 && w!==6; }  // Sun–Thu
+function counts(dt){ return state.weekends || isWork(dt); }  // company rule: count weekends or not
+
+const TEAM = [  // mock team calendar
+  {name:'Sara',   from:'2027-01-04', to:'2027-01-04'},
+  {name:'Khalid', from:'2027-01-20', to:'2027-01-21'}
+];
+const TYPES = {annual:'Annual leave', sick:'Sick leave', emergency:'Emergency leave'};
+const TYPES_AR = {annual:'إجازة سنوية', sick:'إجازة مرضية', emergency:'إجازة طارئة'};
+const BALANCE = {annual:21, sick:30, emergency:5};  // days left before any new request (mock, from HR)
+function left(type, exceptId){
+  return BALANCE[type] - state.requests.filter(r=>r.id!==1 && r.type===type && r.id!==exceptId && !r.hours)
+                                       .reduce((n,r)=>n+workDays(r.from,r.to),0);
+}
+
+let state = {
+  requests:[
+    {id:1,type:'annual',from:'2027-04-11',to:'2027-04-15',status:'approved',by:'manager',
+     submitted:new Date(2026,11,6,9,5).getTime(),approved:new Date(2026,11,6,13,40).getTime()}
+  ],
+  nextId:2,
+  draft:null, editingId:null, currentId:null,
+  stack:[], lang:'en', voiceLang:'en-US',
+  undo:null, cancelAsk:false, heard:null, weekends:false
+};
+
+/* ---------- Language ---------- */
+const isAr = () => state.lang==='ar';
+const L = (en,ar) => isAr()? ar : en;
+const N = n => isAr()? arN(n) : String(n);
+const typeName = k => k==='short' ? L('Short leave','استئذان') : L(TYPES,TYPES_AR)[k];
+const TYPES_THE = {annual:'الإجازة السنوية', sick:'الإجازة المرضية', emergency:'الإجازة الطارئة'};
+const person = n => L(n,({Sara:'سارة',Khalid:'خالد'})[n]||n);
+const people = a => a.map(person).join(L(', ','، '));
+// Arabic counts: يوم واحد، يومان، ٣ أيام، ١١ يومًا
+const arDays = n => n===1?'يوم واحد':n===2?'يومان':(n===0||n%100>=3&&n%100<=10)?`${arN(n)} أيام`:`${arN(n)} يومًا`;
+const arWork = n => n===1?'يوم عمل واحد':n===2?'يوما عمل':(n===0||n%100>=3&&n%100<=10)?`${arN(n)} أيام عمل`:`${arN(n)} يوم عمل`;
+const days = n => isAr()? arDays(n) : `${n} ${n===1?'day':'days'}`;
+const langBtn = () => `<button class="lang-btn" data-act="lang" lang="${isAr()?'en':'ar'}">${isAr()?'English':'عربي'}</button>`;
+
+/* ---------- Formatting ---------- */
+const fmtD = dt => isAr()? arD(dt) : dt.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}).replace(',','');
+const fmtShort = dt => isAr()? arDshort(dt) : dt.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}).replace(',','');
+const fmtT = ms => isAr()? arT(ms) : new Date(ms).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+const fmtDT = ms => fmtShort(new Date(ms))+L(', ','، ')+fmtT(ms);
+const arD = dt => dt.toLocaleDateString('ar-SA-u-ca-gregory-nu-arab',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const arDshort = dt => dt.toLocaleDateString('ar-SA-u-ca-gregory-nu-arab',{weekday:'long',day:'numeric',month:'long'});
+const arHijri = dt => dt.toLocaleDateString('ar-SA-u-ca-islamic-umalqura-nu-arab',{day:'numeric',month:'long',year:'numeric'});
+const arT = ms => new Date(ms).toLocaleTimeString('ar-SA-u-nu-arab',{hour:'numeric',minute:'2-digit'});
+const arN = n => n.toLocaleString('ar-SA-u-nu-arab');
+
+function workDays(from,to){ let n=0; for(let x=d(from); x<=d(to); x=addDays(x,1)) if(counts(x)) n++; return n; }
+const dayWord = n => isAr()? (state.weekends?arDays(n):arWork(n)) : state.weekends ? `${n} ${n===1?'day':'days'}` : `${n} working ${n===1?'day':'days'}`;
+const ruleText = () => state.weekends ? L('(weekends count)','(مع عطلة نهاية الأسبوع)') : L('(Sun–Thu)','(الأحد–الخميس)');
+function rangeText(r){ return fmtD(d(r.from))+(r.from===r.to?'':' – '+fmtD(d(r.to))); }
+function rangeShort(from,to){ return from===to? fmtD(d(from)) : fmtShort(d(from))+' – '+fmtD(d(to)); }
+
+function clashes(from,to){
+  const out=[];
+  for(const t of TEAM){
+    for(let x=d(t.from); x<=d(t.to); x=addDays(x,1)){
+      if(x>=d(from) && x<=d(to) && isWork(x)) out.push({name:t.name,day:x});
+    }
+  }
+  return out;
+}
+
+/* ---------- AI layer 1 · Adaptive: clash-free suggestions ---------- */
+function endAfter(start,n){ let x=start, c=counts(x)?1:0; while(c<n){ x=addDays(x,1); if(counts(x)) c++; } return x; }
+function suggestDates(from,to){
+  const n=workDays(from,to); if(n<1) return [];
+  const start=d(from), min=addDays(today(),1), found=[];
+  for(const dir of [1,-1]){
+    for(let k=1;k<=30;k++){
+      const s=addDays(start,dir*k);
+      if(!counts(s) || s<min) continue;
+      const e=endAfter(s,n);
+      if(clashes(iso(s),iso(e)).length===0){ found.push({from:iso(s),to:iso(e),dist:k}); break; }
+    }
+  }
+  return found.sort((a,b)=>a.dist-b.dist).slice(0,2);
+}
+
+/* ---------- AI layer 2 · Conversational: voice parser ---------- */
+const AR_DIG={'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'};
+// one spelling for letters people (and the speech service) write in different ways
+const norm = s => s.toLowerCase().replace(/[٠-٩]/g,c=>AR_DIG[c]).replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
+const NUMWORDS=(()=>{  // spoken numbers 1–31, English (also 1st, 2nd…) and Arabic
+  const m={};
+  const en=['one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty'];
+  const ord=['first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth','eleventh','twelfth','thirteenth','fourteenth','fifteenth','sixteenth','seventeenth','eighteenth','nineteenth','twentieth'];
+  en.forEach((w,i)=>m[w]=i+1); ord.forEach((w,i)=>m[w]=i+1);
+  for(let i=0;i<9;i++) for(const s of [' ','-']){ m['twenty'+s+en[i]]=21+i; m['twenty'+s+ord[i]]=21+i; }
+  for(const s of [' ','-']){ m['thirty'+s+'one']=31; m['thirty'+s+'first']=31; } m['thirty']=30; m['thirtieth']=30;
+  const ar=[['واحد'],['اثنين','اثنان'],['ثلاثه','ثلاث'],['اربعه','اربع'],['خمسه','خمس'],['سته','ست'],['سبعه','سبع'],['ثمانيه','ثمان','ثماني'],['تسعه','تسع'],['عشره','عشر']];
+  ar.forEach((ws,i)=>ws.forEach(w=>{ m[w]=i+1; if(i<9){ m[w+' وعشرين']=21+i; m[w+' و عشرين']=21+i; } if(i>1&&i<9) for(const x of [' عشر',' عشره']) m[w+x]=11+i; }));
+  Object.assign(m,{'احد عشر':11,'احدعشر':11,'احدعش':11,'اثنا عشر':12,'اثني عشر':12,'اثنين عشر':12,'اثنعشر':12,'اثنعش':12,'ثلاثطعش':13,'ثلطعش':13,'اربعطعش':14,'خمسطعش':15,'خمستعش':15,'ستطعش':16,'سبعطعش':17,'ثمنطعش':18,'تسعطعش':19,'عشرين':20,'ثلاثين':30,'واحد وثلاثين':31});
+  return Object.entries(m).sort((a,b)=>b[0].length-a[0].length);
+})();
+const WEEKDAYS=[['sunday','الاحد'],['monday','الاثنين'],['tuesday','الثلاثاء','الثلاثا'],['wednesday','الاربعاء','الاربعا'],['thursday','الخميس']];
+const MONTHS=[
+  ['january','jan','يناير','جانفي','جانيوري'],['february','feb','فبراير','فبرايري'],['march','mar','مارس'],['april','apr','ابريل'],
+  ['may','مايو'],['june','jun','يونيو'],['july','jul','يوليو'],['august','aug','اغسطس'],
+  ['september','sep','sept','سبتمبر'],['october','oct','اكتوبر'],['november','nov','نوفمبر'],['december','dec','ديسمبر']
+];
+function parseSpeech(raw){
+  let t=' '+norm(raw).replace(/[،,.!?؟]/g,' ').replace(/\s+/g,' ')+' ';
+  const res={type:null,from:null,to:null};
+  if(/annual|vacation|holiday|سنوي|اعتيادي/.test(t)) res.type='annual';
+  if(/sick|مرض/.test(t)) res.type='sick';
+  if(/emergency|urgent|طارئ|عاجل/.test(t)) res.type='emergency';
+  const td=today();
+  for(const [w,n] of NUMWORDS) t=t.replace(new RegExp('(\\s)'+w+'(?=\\s)','g'),'$1'+n);
+  // dates like 2/12 = 2 December (day first, as in Saudi Arabia)
+  t=t.replace(/(\d{1,2})\s*(?:\/|slash|علي)\s*(\d{1,2})(?:\s*\/\s*(?:\d{4}|\d{2}))?(?=[\s-])/g,(all,a,b)=>{
+    let dd=+a, mm=+b; if(mm>12 && dd<=12) [dd,mm]=[mm,dd];
+    return mm>=1&&mm<=12 ? `${dd} ${MONTHS[mm-1][0]} ` : all; });
+  // 1) how long: "لمدة 5 أيام", "for 5 days", "يومين", "أسبوع"
+  let dur=null, m;
+  const take=(re,n)=>{ if(dur) return; m=t.match(re); if(m){ dur=n||+m[1]; t=t.replace(m[0],' '); } };
+  take(/(\d{1,2})\s*(?:working\s*)?(?:days?|ايام|يوم)(?=\s)/);
+  take(/\sيومين(?=\s)/,2);
+  take(/\s(?:اسبوعين|2 weeks)(?=\s)/,10);
+  take(/\s(?:لمده )?(?:اسبوع|(?:a|1) week)(?=\s)/,5);
+  const finish=(start,end)=>{
+    if(dur && (!end || +end===+start)) end=endAfter(start,dur);
+    end=end||start;
+    if(end<start || (end-start)/DAY>120) return res;   // not a sensible range: ask again
+    res.from=iso(start); res.to=iso(end); return res;
+  };
+  // 2) explicit dates: day numbers + month names
+  const found=[];
+  MONTHS.forEach((names,mi)=>names.forEach(nm=>{
+    const re=new RegExp('(^|[^a-z؀-ۿ])'+nm+'(?=$|[^a-z؀-ۿ])','g'); let mm;
+    while((mm=re.exec(t))) found.push({mi,pos:mm.index+mm[1].length,end:mm.index+mm[0].length});
+  }));
+  found.sort((a,b)=>a.pos-b.pos);
+  const nums=[...t.matchAll(/\b(\d{1,2})(?:st|nd|rd|th)?\b/g)].map(x=>({n:+x[1],pos:x.index})).filter(x=>x.n>=1&&x.n<=31);
+  const monthFor = pos => {
+    const before=found.filter(f=>f.end<=pos).pop();
+    if(before && /^\s*(the\s*)?$/.test(t.slice(before.end,pos)) && !/\d(st|nd|rd|th)?\s*(of\s*)?$/.test(t.slice(0,before.pos))) return before.mi;  // "January 10"
+    const after=found.find(f=>f.pos>=pos); return (after||before).mi;                                  // "10 January"
+  };
+  const mk=(day,mi,after)=>{ const base=after||td; let dt=new Date(base.getFullYear(),mi,day,12); if(dt<base) dt=new Date(base.getFullYear()+1,mi,day,12); return dt.getMonth()===mi?dt:null; };
+  const dates = found.length ? nums.slice(0,2) : [];
+  // 3) relative starts
+  let rel=null;
+  if(/بعد بكر|day after tomorrow/.test(t)) rel=addDays(td,2);
+  else if(/بكره|غدا|tomorrow/.test(t)) rel=addDays(td,1);
+  else if(/\s(today|اليوم)(?=\s)/.test(t)) rel=td;
+  if(rel){ const e=dates.length? mk(dates[0].n,monthFor(dates[0].pos),rel) : null; return finish(rel,e); }
+  if(dates.length){
+    const a=dates[0], b=dates[1], fromDt=mk(a.n,monthFor(a.pos));
+    if(!fromDt) return res;
+    let toDt=null;
+    if(b){ toDt=mk(b.n,monthFor(b.pos),fromDt); if(!toDt) return res; }
+    return finish(fromDt,toDt);
+  }
+  if(/الاسبوع\s*(الجاي|القادم|الياي)|next week/.test(t)){
+    let s=addDays(td,1); while(s.getDay()!==0) s=addDays(s,1);
+    return finish(s, dur?null:addDays(s,4));
+  }
+  const wd=[]; WEEKDAYS.forEach((ns,w)=>ns.forEach(n=>{ const x=t.search(new RegExp('\\s'+n+'(?=\\s)')); if(x>=0) wd.push({w,x}); }));
+  if(wd.length){
+    wd.sort((a,b)=>a.x-b.x);
+    const next=(from,w)=>{ let s=from; while(s.getDay()!==w) s=addDays(s,1); return s; };
+    const s=next(addDays(td,1),wd[0].w);
+    return finish(s, wd[1]?next(s,wd[1].w):null);
+  }
+  return res;
+}
+
+// hours: "two hours tomorrow", "استئذان ساعتين", "من الساعة 2 إلى 4"
+const addTime=(t,h)=>{ const [a,b]=t.split(':').map(Number); const x=Math.min(a*60+b+Math.round(h*60),23*60+59); return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0'); };
+const dayStart = day => day===iso(today()) ? nowHHMM() : '09:00';
+function parseHours(raw){
+  let t=' '+norm(raw).replace(/\b([ap])\.\s?m\b\.?/g,'$1m').replace(/[،,.!?؟]/g,' ').replace(/\s+/g,' ')+' ';
+  t=t.replace(/(half)?\san hour(?=\s)/g,(x,h)=>h?x:' 1 hour');
+  for(const [w,n] of NUMWORDS) t=t.replace(new RegExp('(\\s)'+w+'(?=\\s)','g'),'$1'+n);
+  let start=null,end=null,len=null,m;
+  const CL='(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm|صباحا|مساء|ص|م|العصر|الظهر)?';
+  m=t.match(new RegExp('\\s(?:الساعه\\s*)?'+CL+'\\s*(?:-|to|until|till|الي|لين|حتي)\\s*(?:الساعه\\s*)?'+CL+'(?=\\s)'));
+  if(m && (/الساعه/.test(m[0]) || /الساعه\s*$/.test(t.slice(0,m.index+1)) || m[2]||m[3]||m[5]||m[6])){
+    const clock=(h,mi,ap)=>{ h=+h; if(/pm|مساء|^م$|العصر|الظهر/.test(ap||'')){ if(h<12) h+=12; } else if(/am|صباحا|^ص$/.test(ap||'')){ if(h===12) h=0; } else if(h>=1&&h<=6) h+=12; return h>23||+(mi||0)>59?null:String(h).padStart(2,'0')+':'+(mi||'00'); };
+    start=clock(m[1],m[2],m[3]||(+m[1]<+m[4]&&+m[4]<12?m[6]:'')); end=clock(m[4],m[5],m[6]);
+    if(!start||!end||end<=start) return null;
+    t=t.replace(m[0],' ');
+  } else {
+    const half='(\\s*(?:و\\s?نصف|و\\s?نص|and a half|and half))?';
+    if(m=t.match(/\s(?:half an hour|نصف ساعه|نص ساعه)(?=\s)/)) len=.5;
+    else if(m=t.match(new RegExp('\\sساعتين'+half+'(?=\\s)'))) len=2+(m[1]?.5:0);
+    else if(m=t.match(new RegExp('\\s(\\d{1,2})'+half+'\\s*(?:hours?|ساعات|ساعه)'+half+'(?=\\s)'))) len=+m[1]+(m[2]||m[3]?.5:0);
+    else if(m=t.match(new RegExp('\\sساعه'+half+'(?=\\s)'))) len=1+(m[1]?.5:0);
+    if(!len || len>9) return null;
+    t=t.replace(m[0],' ');
+  }
+  const day=parseSpeech(t).from||iso(today());
+  if(!start){ start=dayStart(day); end=addTime(start,len); }
+  return end>start ? {type:'short',from:day,to:day,hours:{start,end}} : null;
+}
+const understand = x => parseHours(x)||parseSpeech(x);
+
+/* ---------- Navigation ---------- */
+function go(screen,push=true){ if(push && state.screen) state.stack.push(state.screen); state.screen=screen; state.cancelAsk=false; render(); }
+function back(){ const s=state.stack.pop()||'S1'; state.screen=s; state.cancelAsk=false; render(); }
+function home(){ state.stack=[]; state.screen='S1'; render(); }
+function toast(msg){ const el=document.getElementById('toast'); el.dir='auto'; el.textContent=msg; el.classList.add('show'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('show'),2600); }
+const cur = () => state.requests.find(r=>r.id===state.currentId);
+
+/* ---------- Screens ---------- */
+function head(title,{backBtn=true,extra=langBtn(),rtl=isAr()}={}){
+  const arrow = rtl ? '→' : '←';
+  const lbl = rtl ? 'رجوع' : 'Back';
+  return `<header class="screen-head">${backBtn?`<button class="icon-btn" data-act="back" aria-label="${lbl}">${arrow}</button>`:''}
+  <h1 tabindex="-1" id="screen">${title}</h1>${extra}</header>`;
+}
+
+function S1(){
+  const list = state.requests.slice().sort((a,b)=>b.submitted-a.submitted).map(r=>{
+    const note = x => ` <span class="hint" style="display:inline">· ${x}</span>`;
+    const st = r.status==='pending'
+      ? `<span class="chip pending">⏱ ${L('Pending','قيد الانتظار')}</span>`+note(L('with your manager','عند مديرك'))
+      : r.status==='recorded'
+      ? `<span class="chip ok">✓ ${L('Recorded','مسجّلة')}</span>`+note(L('your manager was told','أُبلغ مديرك'))
+      : `<span class="chip ok">✓ ${L('Approved','تمت الموافقة')}</span>`;
+    const stw = {pending:L('Pending','قيد الانتظار'),recorded:L('Recorded, your manager was told','مسجّلة، أُبلغ مديرك'),approved:L('Approved','تمت الموافقة')}[r.status];
+    return `<button class="card card-btn" data-act="open" data-id="${r.id}" aria-label="${typeName(r.type)}, ${rangeText(r)}, ${stw}. ${L('Open','فتح')}">
+      <h2>${typeName(r.type)}</h2><p>${rangeText(r)} · ${durText(r)}</p>${st}</button>`;
+  }).join('');
+  return head(L('Your leave requests','طلبات إجازاتك'),{backBtn:false}) +
+  `<main><p style="margin:0;font-size:18px;font-weight:600">${L('Hi, Taim 👋','أهلًا تيم 👋')}</p>
+   <div class="card info"><h2>${L('Your leave balance','رصيد إجازاتك')}</h2>
+     ${Object.keys(TYPES).map(k=>`<p style="display:flex;justify-content:space-between"><span>${typeName(k)}</span><b style="color:var(--text)">${L(`${days(left(k))} left`,`باقي ${days(left(k))}`)}</b></p>`).join('')}
+     <p class="hint" style="margin-top:6px">${L('Days you already booked are taken off.','الأيام التي حجزتها مخصومة من الرصيد.')}</p>
+   </div>
+   ${list || `<p class="hint">${L('You have no leave requests yet.','لا توجد لديك طلبات إجازة بعد.')}</p>`}</main>
+   <div class="actions">
+     <button class="btn primary" data-act="new">${L('+ New leave request','+ طلب إجازة جديد')}</button>
+     <button class="btn secondary" data-act="short">${L('Leave for a few hours','استئذان لبضع ساعات')}</button>
+     <button class="btn danger" data-act="emergency">${L('Emergency · I need to leave now','طارئ · أحتاج أن أخرج الآن')}</button>
+   </div>
+   <div class="proto"><p>${L('Demo only, not part of the app. Company rule (set once by HR, not by the employee):','للعرض فقط، ليست جزءًا من التطبيق. قاعدة الشركة (تحددها الموارد البشرية، وليس الموظف):')}</p>
+     <div class="row" role="group" aria-label="${L('How leave days are counted','طريقة حساب أيام الإجازة')}">
+       <button class="btn small ${state.weekends?'secondary':'primary'}" data-act="rule" data-v="0" aria-pressed="${!state.weekends}">${L('Working days only','أيام العمل فقط')}</button>
+       <button class="btn small ${state.weekends?'primary':'secondary'}" data-act="rule" data-v="1" aria-pressed="${state.weekends}">${L('Weekends count too','مع عطلة نهاية الأسبوع')}</button>
+     </div></div>`;
+}
+
+function S2(){
+  const dr=state.draft;
+  const valid = dr.from && dr.to && dr.to>=dr.from;
+  const cl = valid ? clashes(dr.from,dr.to) : [];
+  const n = valid ? workDays(dr.from,dr.to) : 0;
+  const whoTitle = L('Who in your team is off on these days','من في إجازة من فريقك في هذه الأيام');
+  let team='';
+  if(valid){
+    team = cl.length
+      ? `<div class="card err" aria-live="polite"><h2>${whoTitle}</h2>
+          ${cl.map(c=>`<p><b>! ${L(`${c.name} is off`,`${person(c.name)} في إجازة`)}</b> · ${fmtShort(c.day)}</p>`).join('')}</div>`
+      : `<div class="card ok" aria-live="polite"><h2>${whoTitle}</h2><p>✓ ${L('No one in your team','لا أحد من فريقك')}</p></div>`;
+  }
+  let sug='';
+  if(valid && cl.length){
+    const s=suggestDates(dr.from,dr.to);
+    sug = `<div class="card info"><h2><span class="ai-tag">${L('SMART','ذكي')}</span>${L('Dates with no clash','تواريخ بلا تعارض')}</h2>
+      ${s.length? `<p>${L(`Same length (${dayWord(n)}), nearest to your dates. Tap one to use it, or keep yours.`,`بنفس المدة (${dayWord(n)})، والأقرب إلى تواريخك. اضغط على واحد لاستخدامه، أو أبقِ تواريخك.`)}</p>
+        <div class="suggest">${s.map(x=>`<button class="btn secondary small" data-act="usesug" data-from="${x.from}" data-to="${x.to}">${rangeShort(x.from,x.to)}</button>`).join('')}</div>`
+      : `<p>${L('No free dates nearby. Pick other dates, or send anyway and let your manager decide.','لا توجد تواريخ قريبة متاحة. اختر تواريخ أخرى، أو أرسل الطلب واترك القرار لمديرك.')}</p>`}</div>`;
+  }
+  const undo = state.undo ? `<div class="card info" role="status"><p>${L(`We changed your dates to ${rangeShort(dr.from,dr.to)}.`,`غيّرنا تواريخك إلى ${rangeShort(dr.from,dr.to)}.`)}</p>
+     <button class="btn secondary small" data-act="undo">${L('Undo · go back to','تراجع · العودة إلى')} ${rangeShort(state.undo.from,state.undo.to)}</button></div>` : '';
+  const urgent = dr.type==='emergency' ? `<div class="card pending"><p>${L('<b>! Marked urgent.</b> Your manager gets a notification as soon as you send it, asking for a reply today.','<b>! طلب عاجل.</b> يصل إشعار إلى مديرك فور الإرسال يطلب الرد اليوم.')}</p></div>`:'';
+  const heard = state.heard ? heardCard() : '';
+  const vbtn = (v,t,lg) => `<button class="btn small ${state.voiceLang===v?'primary':'secondary'}" data-act="vlang" data-v="${v}" lang="${lg}" aria-pressed="${state.voiceLang===v}">${t}</button>`;
+  const balance = () => { const l=left(dr.type,state.editingId), after=l-n, ty=typeName(dr.type);
+    return after>=0
+      ? `<div class="card"><p>${L(`You have <b>${l}</b> ${ty.toLowerCase()} days left. <b>After this request: ${days(after)} left.</b>`,`رصيدك من ${TYPES_THE[dr.type]}: <b>${days(l)}</b>. <b>الباقي بعد هذا الطلب: ${days(after)}.</b>`)}</p></div>`
+      : `<div class="card err"><p>${L(`<b>! Not enough days.</b> You have ${l} ${ty.toLowerCase()} ${l===1?'day':'days'} left, and these dates need ${n}.`,`<b>! الرصيد لا يكفي.</b> رصيدك من ${TYPES_THE[dr.type]}: ${days(l)}، وهذه التواريخ تحتاج ${days(n)}.`)}</p></div>`; };
+  return head(state.editingId?L('Edit leave request','تعديل طلب الإجازة'):L('New leave request','طلب إجازة جديد')) +
+  `<main>
+    <div class="card info">
+      <h2><span class="ai-tag">${L('VOICE','صوت')}</span>${L('Say your request','قل طلبك')}</h2>
+      ${state.voiceLang==='ar-SA' ? '<p dir="rtl" lang="ar" style="text-align:right">مثال: «أبي إجازة سنوية من ١٠ إلى ١٤ يناير»</p>'
+                                  : '<p dir="ltr" lang="en" style="text-align:left">For example: “Annual leave from 10 to 14 January”</p>'}
+      <div class="row" role="group" aria-label="${L('Language you will speak','اللغة التي ستتحدث بها')}" style="margin-top:8px;align-items:center">
+        <span class="hint" style="flex:0 0 auto">${L('I will speak:','سأتحدث:')}</span>${vbtn('en-US','English','en')}${vbtn('ar-SA','العربية','ar')}</div>
+      <div class="mic" id="micwrap" style="margin-top:8px">
+        <button class="btn primary" data-act="mic" id="micbtn">🎤 ${L('Speak','تحدّث')}</button>
+      </div>
+      <p id="micmsg" class="hint" aria-live="polite" style="margin-top:6px"></p>
+      <p class="hint">${L("Chrome may send your voice to its speech service to turn it into text.",'قد يرسل Chrome صوتك إلى خدمة تحويل الكلام إلى نص.')}</p>
+      <details style="margin-top:6px"><summary class="hint" style="cursor:pointer">${L('Or type what you would say','أو اكتب ما تريد قوله')}</summary>
+        <div class="row" style="margin-top:6px"><input type="text" id="typed" dir="auto" aria-label="${L('Type your request','اكتب طلبك')}"><button class="btn secondary small" data-act="typed" style="flex:0 0 auto">${L('Use','استخدم')}</button></div>
+        <p class="hint" style="margin-top:4px">${L('Dates like 2/12 mean 2 December.','التاريخ ٢/١٢ يعني ٢ ديسمبر.')}</p>
+      </details>
+    </div>
+    ${heard}
+    <div><label for="type">${L('Type of leave','نوع الإجازة')}</label>
+      <select id="type">${Object.keys(TYPES).map(k=>`<option value="${k}" ${dr.type===k?'selected':''}>${typeName(k)}</option>`).join('')}</select></div>
+    ${teamCard()}
+    <div class="row">
+      <div><label for="from">${L('First day','أول يوم')}</label><input type="date" id="from" dir="ltr" lang="en" value="${dr.from||''}" min="${iso(today())}" max="2099-12-31"></div>
+      <div><label for="to">${L('Last day','آخر يوم')}</label><input type="date" id="to" dir="ltr" lang="en" value="${dr.to||''}" min="${dr.from||iso(today())}" max="2099-12-31"></div>
+    </div>
+    <p class="hint">${valid? `${dayWord(n)} ${ruleText()}` : (dr.from&&dr.to? `<b style="color:var(--err)">! ${L('The last day is before the first day.','آخر يوم قبل أول يوم.')}</b>`:L('Pick your first and last day.','اختر أول يوم وآخر يوم.'))}</p>
+    ${valid? balance() : ''}
+    ${undo}${team}${sug}${urgent}
+  </main>
+  <div class="actions"><button class="btn primary" data-act="continue">${L('Continue','متابعة')}</button></div>`;
+}
+
+function teamCard(){
+  const now=today(), until=addDays(now,120);
+  const items=TEAM.filter(t=>d(t.to)>=now && d(t.from)<=until)
+    .map(t=>`<li><b>${person(t.name)}</b> · ${rangeShort(t.from,t.to)}</li>`).join('');
+  return `<div class="card info"><h2>${L("Your team's days off",'إجازات فريقك')}</h2>
+    <p>${L('Check these before you pick your dates.','اطّلع عليها قبل اختيار تواريخك.')}</p>
+    ${items? `<ul class="tracker" style="color:var(--text)">${items}</ul>` : `<p>${L('No one in your team is off in the next 4 months.','لا أحد من فريقك في إجازة خلال الأشهر الأربعة القادمة.')}</p>`}</div>`;
+}
+const esc = x => x.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function heardCard(){
+  const h=state.heard, said=`<p>${L('I heard:','سمعت:')} “<bdi>${esc(h.text)}</bdi>”</p>`;
+  if(!h.ok) return `<div class="card err" role="alert"><h2>${L("Sorry, I didn't catch the dates",'عذرًا، لم أفهم التواريخ')}</h2>
+     ${said}<p>${L('Try again, or pick the dates below.','حاول مرة أخرى، أو اختر التواريخ بالأسفل.')}</p>
+     <button class="btn secondary small" data-act="dismissheard" style="margin-top:6px">${L('OK','حسنًا')}</button></div>`;
+  const p=h.parsed, type=p.type||state.draft.type;
+  return `<div class="card pending" role="alert"><h2>${L('Did you mean:','هل تقصد:')}</h2>
+    <p><b>${typeName(type)} · ${rangeShort(p.from,p.to)}${p.hours? ' · '+durText(p):''}</b></p>${said}
+    <div class="row" style="margin-top:8px"><button class="btn primary small" data-act="heardyes">${L('Yes, fill it in','نعم، عبّئ الطلب')}</button><button class="btn secondary small" data-act="heardno">${L('No','لا')}</button></div></div>`;
+}
+
+function E1(){
+  const dr=state.draft, cl=clashes(dr.from,dr.to);
+  const who = [...new Set(cl.map(c=>c.name))];
+  const on = cl.filter(c=>c.name===who[0]).map(c=>fmtShort(c.day)).join(L(', ','، '));
+  return head(L('These dates clash','تعارض في التواريخ')) +
+  `<main>
+    <div class="card err" role="alert">
+      <h2>! ${who.length===1? L(`${who[0]} from your team is on leave on ${on}.`,`${person(who[0])} من فريقك في إجازة: ${on}.`) : L(`${who.join(' and ')} from your team are on leave on these days.`,`${who.map(person).join(' و')} من فريقك في إجازة في هذه الأيام.`)}</h2>
+      <p>${L('Your dates:','تواريخك:')} ${rangeShort(dr.from,dr.to)} · ${dayWord(workDays(dr.from,dr.to))}</p>
+      <p>${L('Your request is still filled in. Pick other dates, or send it and let your manager decide.','طلبك ما زال محفوظًا. اختر تواريخ أخرى، أو أرسله واترك القرار لمديرك.')}</p>
+    </div>
+  </main>
+  <div class="actions">
+    <button class="btn primary" data-act="changedates">${L('Change dates','تغيير التواريخ')}</button>
+    <button class="btn secondary" data-act="sendanyway">${L('Send anyway','إرسال على أي حال')}</button>
+  </div>`;
+}
+
+function S3(){
+  const dr=state.draft, cl=clashes(dr.from,dr.to), who=[...new Set(cl.map(c=>c.name))];
+  return head(L('Check your request','راجع طلبك')) +
+  `<main>
+    <div class="card"><h2>${typeName(dr.type)}</h2><p>${rangeShort(dr.from,dr.to)} · ${dayWord(workDays(dr.from,dr.to))}</p></div>
+    <div class="card"><p>${L('Goes to','يُرسل إلى')}</p><h2>${L('Your manager','مديرك')}</h2><p>${L("If your manager doesn't reply within 24 hours, it's approved automatically.",'إذا لم يرد مديرك خلال ٢٤ ساعة، يُقبل الطلب تلقائيًا.')}</p></div>
+    ${cl.length? `<div class="card err"><p>${L(`<b>! ${who.join(', ')} ${who.length>1?'are':'is'} off on these days.</b> You chose to send anyway.`,`<b>! في إجازة في هذه الأيام: ${people(who)}.</b> اخترت الإرسال على أي حال.`)}</p></div>`
+               : `<div class="card ok"><p>✓ ${L('No one in your team is off on these days','لا أحد من فريقك في إجازة في هذه الأيام')}</p></div>`}
+  </main>
+  <div class="actions"><div class="row">
+    <button class="btn secondary" data-act="edit3">${L('Edit request','تعديل الطلب')}</button>
+    <button class="btn primary" data-act="send">${L('Send request','إرسال الطلب')}</button>
+  </div></div>`;
+}
+
+function S4(){
+  const r=cur(); if(!r) return S1();
+  const auto=r.submitted+DAY;
+  const hrs=Math.floor((Date.now()-r.submitted)/3600000), mins=Math.floor((Date.now()-r.submitted)/60000)%60;
+  const cl=clashes(r.from,r.to);
+  const ar = state.lang==='ar';
+  const toggle = `<button class="lang-btn" data-act="lang" lang="${ar?'en':'ar'}">${ar?'English':'عربي'}</button>`;
+  const confirm = state.cancelAsk ? (ar
+      ? `<div class="card err" role="alert"><p><b>إلغاء هذا الطلب؟</b> لا يمكن التراجع.</p><div class="row" style="margin-top:6px"><button class="btn danger small" data-act="cancelyes">نعم، ألغِ الطلب</button><button class="btn secondary small" data-act="cancelno">لا، أبقِه</button></div></div>`
+      : `<div class="card err" role="alert"><p><b>Cancel this request?</b> You can't undo this.</p><div class="row" style="margin-top:6px"><button class="btn danger small" data-act="cancelyes">Yes, cancel it</button><button class="btn secondary small" data-act="cancelno">No, keep it</button></div></div>`) : '';
+  if(ar){
+    const waited = hrs>0? `${arN(hrs)} ساعة` : `${arN(mins)} دقيقة`;
+    return `<div dir="rtl" lang="ar" style="display:flex;flex-direction:column;flex:1">` + head('طلب إجازتك',{extra:toggle,rtl:true}) +
+    `<main>
+      <div class="card"><h2>${TYPES_AR[r.type]}</h2>
+        <p>${arD(d(r.from))}${r.from!==r.to?' – '+arD(d(r.to)):''} · ${dayWord(workDays(r.from,r.to))}</p>
+        <p>${arHijri(d(r.from))}${r.from!==r.to?' – '+arHijri(d(r.to)):''}</p></div>
+      <div class="card pending"><h2>⏱ قيد الانتظار</h2><p>بانتظار الرد منذ ${arT(r.submitted)} · ${waited}</p></div>
+      <div class="card"><p><b>تُقبل تلقائيًا ${arDshort(new Date(auto))}، ${arT(auto)}</b> إذا لم يرد مديرك قبل ذلك.</p></div>
+      <div class="card"><h2>أين وصل طلبك الآن</h2><ul class="tracker">
+        <li>✓ أُرسل الطلب · ${arDshort(new Date(r.submitted))}، ${arT(r.submitted)}</li>
+        <li class="now">← عند مديرك (الآن)</li>
+        <li>○ الموافقة — لم تتم بعد (في موعد أقصاه ${arDshort(new Date(auto))})</li></ul></div>
+      ${cl.length? `<div class="card err"><p>! ${[...new Set(cl.map(c=>c.name==='Sara'?'سارة':c.name==='Khalid'?'خالد':c.name))].join('، ')} في إجازة في بعض هذه الأيام</p></div>`
+                 : `<div class="card ok"><p>✓ لا يوجد أحد من فريقك في إجازة في هذه الأيام</p></div>`}
+      ${confirm}
+      <div class="row"><button class="btn secondary" data-act="edit4">تعديل الطلب</button><button class="btn danger" data-act="cancel">إلغاء الطلب</button></div>
+      <p class="hint">سيصلك إشعار فور رد مديرك.</p>
+    </main></div>` + protoBox();
+  }
+  const waited = hrs>0? `${hrs} ${hrs===1?'hour':'hours'}` : `${mins} min`;
+  return head('Your leave request',{extra:toggle}) +
+  `<main>
+    <div class="card"><h2>${TYPES[r.type]}</h2><p>${rangeText(r)} · ${dayWord(workDays(r.from,r.to))}</p></div>
+    <div class="card pending"><h2>⏱ Pending</h2><p>Waiting since ${fmtT(r.submitted)} · ${waited}</p></div>
+    <div class="card"><p><b>Approved automatically on ${fmtDT(auto)}</b> if your manager doesn't reply before then.</p></div>
+    <div class="card"><h2>Where your request is now</h2><ul class="tracker">
+      <li>✓ Submitted · ${fmtDT(r.submitted)}</li>
+      <li class="now">→ With your manager (now)</li>
+      <li>○ Approved — not yet (by ${fmtDT(auto)} at the latest)</li></ul></div>
+    ${cl.length? `<div class="card err"><p>! ${[...new Set(cl.map(c=>c.name))].join(', ')} ${cl.length>1?'are':'is'} off on some of these days</p></div>`
+               : `<div class="card ok"><p>✓ No one in your team is off on these days</p></div>`}
+    ${confirm}
+    <div class="row"><button class="btn secondary" data-act="edit4">Edit request</button><button class="btn danger" data-act="cancel">Cancel request</button></div>
+    <p class="hint">You'll get a notification as soon as your manager replies.</p>
+  </main>` + protoBox();
+}
+function protoBox(){
+  return `<div class="proto" dir="ltr" lang="en"><p>Prototype only (for testing, not part of the app):</p>
+    <div class="row"><button class="btn secondary small" data-act="mgr">Manager approves →</button><button class="btn secondary small" data-act="auto">No reply in 24 hours →</button></div></div>`;
+}
+
+function S5(){
+  const r=cur(); if(!r) return S1();
+  const left=Math.round((d(r.from)-today())/DAY);
+  const by = r.by==='manager'
+    ? `${L('Approved by your manager','وافق عليها مديرك')} · ${fmtDT(r.approved)}`
+    : `${L("Approved automatically · your manager didn't reply within 24 hours",'موافقة تلقائية · لم يرد مديرك خلال ٢٤ ساعة')} · ${fmtDT(r.approved)}`;
+  return head(L('Your leave request','طلب إجازتك')) +
+  `<main>
+    <div class="card"><h2>${typeName(r.type)}</h2><p>${rangeText(r)} · ${dayWord(workDays(r.from,r.to))}</p></div>
+    <p class="big-ok" aria-hidden="true">✓</p>
+    <div class="card ok"><h2>✓ ${L('Approved','تمت الموافقة')}</h2><p>${by}</p><p><b>${left>0?L(`Your leave starts in ${days(left)}.`,`الوقت المتبقي على بداية إجازتك: ${days(left)}.`):left===0?L('Your leave starts today.','تبدأ إجازتك اليوم.'):L('Your leave has started.','بدأت إجازتك.')}</b></p></div>
+    <div class="card"><h2>${L('Where your request is now','أين وصل طلبك الآن')}</h2><ul class="tracker">
+      <li>✓ ${L('Submitted','أُرسل الطلب')} · ${fmtDT(r.submitted)}</li>
+      ${r.by==='manager'?`<li>✓ ${L('Seen by your manager','اطّلع عليه مديرك')}</li>`:`<li>✓ ${L('24 hours passed with no reply','مرّت ٢٤ ساعة بلا رد')}</li>`}
+      <li class="now">✓ ${L('Approved','تمت الموافقة')} · ${fmtDT(r.approved)}</li></ul></div>
+  </main>
+  <div class="actions"><button class="btn secondary" data-act="home">${L('Back to your requests','العودة إلى طلباتك')}</button></div>`;
+}
+
+function E2(){
+  const dr=state.draft, n=workDays(dr.from,dr.to), l=left(dr.type,state.editingId);
+  return head(L('Not enough leave days','رصيد الإجازات لا يكفي')) +
+  `<main>
+    <div class="card err" role="alert">
+      <h2>! ${L(`You have ${l} ${TYPES[dr.type].toLowerCase()} ${l===1?'day':'days'} left.`,`رصيدك من ${TYPES_THE[dr.type]}: ${days(l)}.`)}</h2>
+      <p>${L('Your dates:','تواريخك:')} ${rangeShort(dr.from,dr.to)} · ${dayWord(n)}</p>
+      <p>${L(`That is ${days(n-l)} more than you have. Your request is still filled in. Pick fewer days.`,`الزيادة على رصيدك: ${days(n-l)}. طلبك ما زال محفوظًا. اختر أيامًا أقل.`)}</p>
+    </div>
+  </main>
+  <div class="actions"><button class="btn primary" data-act="changedates">${L('Change dates','تغيير التواريخ')}</button></div>`;
+}
+const hoursText = h => isAr()? (h===1?'ساعة واحدة':h===2?'ساعتان':`${arN(h)} ساعات`) : `${h} ${h===1?'hour':'hours'}`;
+function durText(r){ if(r.hours) return `${fmtTime(r.hours.start)} – ${fmtTime(r.hours.end)} (${hoursText(hoursBetween(r.hours.start,r.hours.end))})`; return dayWord(workDays(r.from,r.to)); }
+function hoursBetween(a,b){ const [h1,m1]=a.split(':').map(Number),[h2,m2]=b.split(':').map(Number); return Math.round(((h2*60+m2)-(h1*60+m1))/30)/2; }
+function fmtTime(t){ const [h,m]=t.split(':').map(Number); return fmtT(new Date(2000,0,1,h,m).getTime()); }
+function nowHHMM(){ const n=new Date(); n.setMinutes(Math.ceil(n.getMinutes()/15)*15,0,0); return String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0'); }
+const REASONS={'Death in the family':'وفاة في العائلة','A family member is in hospital':'أحد أفراد العائلة في المستشفى','My own health':'حالتي الصحية','Something at home (accident, child, school)':'أمر في المنزل (حادث، طفل، مدرسة)','Other':'سبب آخر'};
+const reasonText = x => L(x,REASONS[x]||x);
+function EM(){
+  const dr=state.draft, n=workDays(dr.from,dr.to), l=left('emergency'), len=dr.hours? -1 : Math.round((d(dr.to)-d(dr.from))/DAY);
+  const hrs = dr.hours ? hoursBetween(dr.hours.start,dr.hours.end) : 0;
+  return head(L('Emergency leave','إجازة طارئة')) +
+  `<main>
+    <div class="card ok"><h2>${L('You can leave right away.','يمكنك الخروج فورًا.')}</h2>
+      <p>${L("You don't need to wait for approval. Your manager is told the moment you send this, and looks at it later.",'لا تحتاج إلى انتظار الموافقة. يُبلَّغ مديرك فور الإرسال، ويراجع الطلب لاحقًا.')}</p></div>
+    <div><label for="reason">${L('What happened?','ماذا حدث؟')}</label>
+      <select id="reason"><option value="">${L('Choose one','اختر')}</option>${Object.keys(REASONS).map(x=>`<option value="${x}" ${dr.reason===x?'selected':''}>${reasonText(x)}</option>`).join('')}</select></div>
+    <div><p style="font-weight:600;font-size:14px;margin:0 0 6px" id="lenlbl">${L('How long will you be away?','كم ستغيب؟')}</p>
+      <div class="row" role="group" aria-labelledby="lenlbl">
+        <button class="btn small ${dr.hours?'primary':'secondary'}" data-act="emhours" aria-pressed="${!!dr.hours}">${L('A few hours','بضع ساعات')}</button>
+        ${[[0,L('Today','اليوم')],[1,L('Today and tomorrow','اليوم وغدًا')],[2,L('3 days','٣ أيام')]].map(([k,t])=>`<button class="btn small ${len===k?'primary':'secondary'}" data-act="emlen" data-n="${k}" aria-pressed="${len===k}">${t}</button>`).join('')}
+      </div></div>
+    ${dr.hours ? `<div class="row">
+        <div><label for="hstart">${L('Leaving at','وقت الخروج')}</label><input type="time" id="hstart" dir="ltr" value="${dr.hours.start}"></div>
+        <div><label for="hend">${L('Back by','وقت العودة')}</label><input type="time" id="hend" dir="ltr" value="${dr.hours.end}"></div></div>
+      <p class="hint">${hrs>0? `${L('Today','اليوم')} · ${hoursText(hrs)}` : `<b style="color:var(--err)">! ${L('"Back by" must be after "Leaving at".','وقت العودة يجب أن يكون بعد وقت الخروج.')}</b>`}</p>
+      <div class="card"><p>${L('Hours away are not taken from your emergency days. Your manager sees the time you were out.','لا تُخصم الساعات من رصيد الإجازات الطارئة. يرى مديرك وقت غيابك.')}</p></div>`
+    : `<div><label for="to">${L('Or pick the last day','أو اختر آخر يوم')}</label><input type="date" id="to" dir="ltr" lang="en" value="${dr.to}" min="${dr.from}" max="2099-12-31"></div>
+    <p class="hint">${rangeShort(dr.from,dr.to)} · ${dayWord(n)}</p>
+    ${n>l ? `<div class="card pending"><p>${L(`<b>! You have ${l} emergency ${l===1?'day':'days'} left.</b> You can still go. Your manager will decide how the extra ${n-l===1?'day is':'days are'} counted.`,`<b>! رصيدك من الإجازة الطارئة: ${days(l)}.</b> يمكنك الخروج، وسيقرر مديرك طريقة حساب الأيام الزائدة.`)}</p></div>`
+          : `<div class="card"><p>${L(`You have ${l} emergency ${l===1?'day':'days'} left. After this: ${l-n}.`,`رصيدك من الإجازة الطارئة: ${days(l)}. الباقي بعد هذا الطلب: ${days(l-n)}.`)}</p></div>`}`}
+  </main>
+  <div class="actions"><button class="btn danger" data-act="emsend">${L('Leave now and tell my manager','الخروج الآن وإبلاغ مديري')}</button>
+    <p class="hint center">${L('Not urgent?','ليس عاجلًا؟')} <button class="btn small secondary" data-act="new" style="border:none;padding:2px 4px;text-decoration:underline">${L('Make a normal request','قدّم طلبًا عاديًا')}</button></p></div>`;
+}
+function S6(){
+  const r=cur(); if(!r) return S1();
+  const sh=r.type==='short';
+  return head(sh?L('Your short leave','استئذانك'):L('Your emergency leave','إجازتك الطارئة')) +
+  `<main>
+    <p class="big-ok" aria-hidden="true">✓</p>
+    <div class="card ok" role="status"><h2>✓ ${sh?L('Recorded','سُجّل'):L('Recorded · you can leave now','سُجّلت · يمكنك الخروج الآن')}</h2>
+      <p>${L(`Your manager was told at ${fmtT(r.submitted)}.`,`أُبلغ مديرك الساعة ${fmtT(r.submitted)}.`)}</p><p>${sh?L("You don't need to do anything else.",'لا تحتاج إلى فعل شيء آخر.'):L("Take care. You don't need to do anything else now.",'اعتنِ بنفسك. لا تحتاج إلى فعل شيء آخر الآن.')}</p></div>
+    <div class="card"><h2>${typeName(r.type)} · ${reasonText(r.reason)}</h2><p>${rangeText(r)} · ${durText(r)}</p></div>
+    <div class="card"><h2>${L('Where your request is now','أين وصل طلبك الآن')}</h2><ul class="tracker">
+      <li>✓ ${L('Sent','أُرسل')} · ${fmtDT(r.submitted)}</li>
+      <li>✓ ${L('Your manager was told','أُبلغ مديرك')}</li>
+      <li class="now">○ ${L('Your manager reviews it later (no need to wait)','يراجعه مديرك لاحقًا (لا داعي للانتظار)')}</li></ul></div>
+  </main>
+  <div class="actions"><button class="btn secondary" data-act="home">${L('Back to your requests','العودة إلى طلباتك')}</button></div>`;
+}
+const SHORT_REASONS={'An appointment':'موعد','A break':'استراحة','Something came up':'ظرف طارئ بسيط'};
+Object.assign(REASONS,SHORT_REASONS);
+function SH(){
+  const dr=state.draft, hrs=hoursBetween(dr.hours.start,dr.hours.end);
+  return head(L('Leave for a few hours','استئذان لبضع ساعات')) +
+  `<main>
+    <div class="card info"><p>${L('For an appointment, a break, or anything that takes a few hours. Your manager is told as soon as you send it.','لموعد أو استراحة أو أي أمر يأخذ بضع ساعات. يُبلَّغ مديرك فور الإرسال.')}</p></div>
+    <div><label for="reason">${L('Reason','السبب')}</label>
+      <select id="reason"><option value="">${L('Choose one','اختر')}</option>${[...Object.keys(SHORT_REASONS),'Other'].map(x=>`<option value="${x}" ${dr.reason===x?'selected':''}>${reasonText(x)}</option>`).join('')}</select></div>
+    <div><label for="shday">${L('Day','يوم الاستئذان')}</label><input type="date" id="shday" dir="ltr" lang="en" value="${dr.from}" min="${iso(today())}" max="2099-12-31"></div>
+    <div><p style="font-weight:600;font-size:14px;margin:0 0 6px" id="shlbl">${L('How long?','كم المدة؟')}</p>
+      <div class="row" role="group" aria-labelledby="shlbl">${[1,2,3].map(k=>`<button class="btn small ${hrs===k?'primary':'secondary'}" data-act="shlen" data-n="${k}" aria-pressed="${hrs===k}">${hoursText(k)}</button>`).join('')}</div></div>
+    <div class="row">
+      <div><label for="hstart">${L('Leaving at','وقت الخروج')}</label><input type="time" id="hstart" dir="ltr" value="${dr.hours.start}"></div>
+      <div><label for="hend">${L('Back by','وقت العودة')}</label><input type="time" id="hend" dir="ltr" value="${dr.hours.end}"></div></div>
+    <p class="hint">${hrs>0? `${fmtD(d(dr.from))} · ${hoursText(hrs)}` : `<b style="color:var(--err)">! ${L('"Back by" must be after "Leaving at".','وقت العودة يجب أن يكون بعد وقت الخروج.')}</b>`}</p>
+    <div class="card"><p>${L('These hours are not taken from your leave days.','لا تُخصم هذه الساعات من رصيد إجازاتك.')}</p></div>
+  </main>
+  <div class="actions"><button class="btn primary" data-act="emsend">${L('Send to my manager','إرسال إلى مديري')}</button></div>`;
+}
+const SCREENS={S1,S2,E1,E2,S3,S4,S5,EM,S6,SH};
+function render(){
+  const app=document.getElementById('app');
+  app.dir=isAr()?'rtl':'ltr'; app.lang=state.lang;
+  app.innerHTML=SCREENS[state.screen]();
+  const h=document.getElementById('screen'); if(h && render.moved) h.focus();
+  render.moved=true;
+  bindInputs();
+}
+
+/* ---------- Inputs ---------- */
+function bindInputs(){
+  const t=document.getElementById('type'), f=document.getElementById('from'), e=document.getElementById('to');
+  const rs=document.getElementById('reason'); if(rs) rs.onchange=()=>{ state.draft.reason=rs.value; };
+  const hs=document.getElementById('hstart'), he=document.getElementById('hend');
+  if(hs) hs.onchange=()=>{ if(hs.value){ state.draft.hours.start=hs.value; render(); document.getElementById('hstart').focus(); } };
+  if(he) he.onchange=()=>{ if(he.value){ state.draft.hours.end=he.value; render(); document.getElementById('hend').focus(); } };
+  if(t) t.onchange=()=>{ state.draft.type=t.value; render(); };
+  const sd=document.getElementById('shday'); if(sd) sd.onchange=()=>{ if(!/^\d{4}-/.test(sd.value)) return; state.draft.from=state.draft.to=sd.value; render(); document.getElementById('shday').focus(); };
+  const okYear=v=>!v||/^\d{4}-/.test(v);
+  if(f) f.onchange=()=>{ if(!okYear(f.value)){ toast(L('Use a 4-digit year, like 2027.','اكتب السنة بأربعة أرقام، مثل 2027.')); return; } state.draft.from=f.value; if(!state.draft.to||state.draft.to<f.value) state.draft.to=f.value; state.undo=null; render(); document.getElementById('from').focus(); };
+  if(e) e.onchange=()=>{ if(!okYear(e.value)){ toast(L('Use a 4-digit year, like 2027.','اكتب السنة بأربعة أرقام، مثل 2027.')); return; } state.draft.to=e.value; state.undo=null; render(); document.getElementById('to').focus(); };
+  const ty=document.getElementById('typed'); if(ty) ty.onkeydown=ev=>{ if(ev.key==='Enter') handleSpeech(ty.value); };
+}
+
+function handleSpeech(guesses){
+  guesses=[].concat(guesses).map(x=>(x||'').trim()).filter(Boolean); if(!guesses.length) return;
+  // the speech service can return several guesses: use the first one that has dates we understand
+  const text=guesses.find(g=>understand(g).from)||guesses[0], p=understand(text);
+  state.heard = (p.from&&p.to) ? {ok:true,text,parsed:p} : {ok:false,text};
+  if(!(p.from&&p.to) && p.type){ state.heard.text=text; }
+  render();
+  const c=document.querySelector('[data-act=heardyes],[data-act=dismissheard]'); if(c) c.focus();
+}
+
+let rec=null;
+function startMic(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const msg=document.getElementById('micmsg');
+  if(!SR){ msg.textContent=L('Voice works in Google Chrome. You can also type what you would say below.','الصوت يعمل في متصفح Google Chrome. ويمكنك كتابة طلبك بالأسفل.'); return; }
+  if(rec){ rec.stop(); return; }
+  rec=new SR(); rec.lang=state.voiceLang; rec.interimResults=false; rec.maxAlternatives=4;
+  document.getElementById('micwrap').classList.add('listening');
+  document.getElementById('micbtn').textContent=L('● Listening… tap to stop','● أستمع الآن… اضغط للإيقاف');
+  msg.textContent = state.voiceLang==='ar-SA' ? 'تكلّم الآن…' : 'Speak now…';
+  let got=false;
+  rec.onresult=e=>{ got=true; const tx=[...e.results[0]].map(x=>x.transcript); rec=null; handleSpeech(tx); };
+  rec.onerror=e=>{
+    rec=null;
+    const m={'not-allowed':L('The microphone is blocked. Allow it from the lock icon in the address bar, or type below.','الميكروفون محظور. اسمح به من رمز القفل في شريط العنوان، أو اكتب بالأسفل.'),
+             'no-speech':L("I didn't hear anything. Tap Speak and try again, or type below.",'لم أسمع شيئًا. اضغط «تحدّث» وحاول مرة أخرى، أو اكتب بالأسفل.'),
+             'network':L('Voice needs an internet connection. Try again, or type below.','الصوت يحتاج إلى اتصال بالإنترنت. حاول مرة أخرى، أو اكتب بالأسفل.')}[e.error]||L('Voice did not work. Try again, or type below.','لم يعمل الصوت. حاول مرة أخرى، أو اكتب بالأسفل.');
+    render(); document.getElementById('micmsg').textContent=m;
+  };
+  rec.onend=()=>{ if(!got && rec){ rec=null; render(); document.getElementById('micmsg').textContent=L("I didn't hear anything. Tap Speak and try again, or type below.",'لم أسمع شيئًا. اضغط «تحدّث» وحاول مرة أخرى، أو اكتب بالأسفل.'); } };
+  rec.start();
+}
+
+/* ---------- Actions ---------- */
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-act]'); if(!b) return;
+  const a=b.dataset.act, dr=state.draft;
+  switch(a){
+    case 'back': back(); break;
+    case 'home': home(); break;
+    case 'rule': state.weekends = b.dataset.v==='1'; render(); document.querySelector(`[data-act=rule][data-v="${b.dataset.v}"]`).focus(); toast(state.weekends?L('Leave now counts every day, weekends included.','تُحسب الآن كل الأيام، مع عطلة نهاية الأسبوع.'):L('Leave now counts working days only (Sun–Thu).','تُحسب الآن أيام العمل فقط (الأحد–الخميس).')); break;
+    case 'new': state.draft={type:'annual',from:'',to:''}; state.editingId=null; state.undo=null; state.heard=null; go('S2'); break;
+    case 'emergency': { const t=iso(today()); state.draft={type:'emergency',from:t,to:t,reason:''}; state.editingId=null; go('EM'); break; }
+    case 'short': { const t=iso(today()), st=dayStart(t); state.draft={type:'short',from:t,to:t,reason:'',hours:{start:st,end:addTime(st,2)}}; state.editingId=null; go('SH'); break; }
+    case 'shlen': dr.hours.end=addTime(dr.hours.start,+b.dataset.n); render(); document.querySelector(`[data-act=shlen][data-n="${b.dataset.n}"]`).focus(); break;
+    case 'emhours': { const st=nowHHMM(); const [h,m]=st.split(':').map(Number); dr.to=dr.from; dr.hours={start:st,end:String(Math.min(h+3,23)).padStart(2,'0')+':'+String(m).padStart(2,'0')}; render(); document.querySelector('[data-act=emhours]').focus(); break; }
+    case 'emlen': { const t=today(); dr.hours=null; dr.to=iso(addDays(t,+b.dataset.n)); render(); document.querySelector(`[data-act=emlen][data-n="${b.dataset.n}"]`).focus(); break; }
+    case 'emsend': {
+      if(!dr.reason){ toast(L('Choose what happened.','اختر ما حدث.')); document.getElementById('reason').focus(); return; }
+      if(dr.hours && hoursBetween(dr.hours.start,dr.hours.end)<=0){ toast(L('"Back by" must be after "Leaving at".','وقت العودة يجب أن يكون بعد وقت الخروج.')); document.getElementById('hend').focus(); return; }
+      const now=Date.now(), r={id:state.nextId++,type:dr.type,from:dr.from,to:dr.to,status:'recorded',reason:dr.reason,hours:dr.hours||null,submitted:now};
+      state.requests.push(r); state.currentId=r.id; state.stack=['S1']; state.screen='S6'; render(); break;
+    }
+    case 'open': state.currentId=+b.dataset.id; go({pending:'S4',recorded:'S6',approved:'S5'}[cur().status]); break;
+    case 'mic': startMic(); break;
+    case 'vlang': state.voiceLang=b.dataset.v; render(); document.querySelector(`[data-act=vlang][data-v="${b.dataset.v}"]`).focus(); break;
+    case 'typed': handleSpeech(document.getElementById('typed').value); break;
+    case 'heardyes': { const p=state.heard.parsed; if(p.hours){ state.draft={...p,hours:{...p.hours},reason:''}; state.heard=null; go('SH'); toast(L('Filled in from what you said. You can still change it.','عبّأنا الطلب مما قلته. يمكنك تعديله.')); break; } if(p.type) dr.type=p.type; dr.from=p.from; dr.to=p.to; state.heard=null; state.undo=null; render(); toast(L('Filled in from what you said. You can still change it.','عبّأنا الطلب مما قلته. يمكنك تعديله.')); break; }
+    case 'heardno': state.heard=null; render(); document.getElementById('micmsg').textContent=L('OK, nothing changed. Try again, or pick the dates below.','حسنًا، لم يتغير شيء. حاول مرة أخرى، أو اختر التواريخ بالأسفل.'); break;
+    case 'dismissheard': state.heard=null; render(); break;
+    case 'usesug': state.undo={from:dr.from,to:dr.to}; dr.from=b.dataset.from; dr.to=b.dataset.to; render(); document.querySelector('[data-act=undo]').focus(); break;
+    case 'undo': dr.from=state.undo.from; dr.to=state.undo.to; state.undo=null; render(); toast(L('Your dates are back.','رجعت تواريخك السابقة.')); break;
+    case 'continue':
+      if(!(dr.from&&dr.to)){ toast(L('Pick your first and last day.','اختر أول يوم وآخر يوم.')); document.getElementById(dr.from?'to':'from').focus(); return; }
+      if(dr.to<dr.from){ toast(L('The last day is before the first day.','آخر يوم قبل أول يوم.')); document.getElementById('to').focus(); return; }
+      state.heard=null;
+      if(workDays(dr.from,dr.to) > left(dr.type,state.editingId)){ go('E2'); break; }
+      go(clashes(dr.from,dr.to).length?'E1':'S3'); break;
+    case 'changedates': back(); break;
+    case 'sendanyway': go('S3'); break;
+    case 'edit3': state.stack=state.stack.filter(s=>s!=='E1'); back(); break;
+    case 'send': {
+      const now=Date.now();
+      if(state.editingId){ const r=state.requests.find(x=>x.id===state.editingId); Object.assign(r,{type:dr.type,from:dr.from,to:dr.to,status:'pending',submitted:now}); state.currentId=r.id; }
+      else { const r={id:state.nextId++,type:dr.type,from:dr.from,to:dr.to,status:'pending',submitted:now}; state.requests.push(r); state.currentId=r.id; }
+      state.editingId=null; state.stack=['S1']; state.screen='S4'; render(); toast(L('Request sent to your manager.','أُرسل الطلب إلى مديرك.')); break;
+    }
+    case 'lang': state.lang = state.lang==='en'?'ar':'en'; state.voiceLang = isAr()?'ar-SA':'en-US'; render(); document.querySelector('[data-act=lang]').focus(); break;
+    case 'edit4': { const r=cur(); state.draft={type:r.type,from:r.from,to:r.to}; state.editingId=r.id; state.undo=null; state.heard=null; go('S2'); break; }
+    case 'cancel': state.cancelAsk=true; render(); document.querySelector('[data-act=cancelno]').focus(); break;
+    case 'cancelno': state.cancelAsk=false; render(); break;
+    case 'cancelyes': state.requests=state.requests.filter(r=>r.id!==state.currentId); home(); toast(state.lang==='ar'?'تم إلغاء الطلب.':'Request cancelled.'); break;
+    case 'mgr': { const r=cur(); r.status='approved'; r.by='manager'; r.approved=Date.now(); state.stack=['S1']; state.screen='S5'; render(); break; }
+    case 'auto': { const r=cur(); r.status='approved'; r.by='auto'; r.approved=r.submitted+DAY; state.stack=['S1']; state.screen='S5'; render(); break; }
+  }
+});
+document.getElementById('skip').addEventListener('click',e=>{ e.preventDefault(); const h=document.getElementById('screen'); if(h) h.focus(); });
+function tick(){ document.getElementById('clock').textContent=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); }
+tick(); setInterval(tick,30000);
+state.screen='S1'; render.moved=false; render();
+</script>
+</body>
+</html>
